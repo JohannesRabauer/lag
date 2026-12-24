@@ -1,8 +1,30 @@
-# Playtest, 24 December 2026
+# Playtests
+
+## Second round: one series, a longer journey
+
+| Finding | Change |
+|---|---|
+| After two to three minutes nothing new came | Five regions with their own trick, and a part to choose between them |
+| Even good players had short flights | Each region gives a full battery and one more probe |
+| Desert flat and empty | Printed ground with dunes, cacti, bones, geysers, tents; colours change with the region |
+| Probe, orders and rocks were mere symbols | The probe and the antenna have faces, orders are winged letters, rocks gape at them and chew |
+| Eleven buttons, none more important than the others | Shared menu order, eight buttons for newcomers; other probes only show once one is unlocked |
+| Distance labels stood beside their rings | They now sit on them |
+| "Scheiben", "Karte", "Petrol" and "Flug des Tages" sounded odd | Kristalle, Rand, Spieler 1 and 2, Tagesrunde; most sentences rewritten in both languages |
+
+200 bot flights each (80 for ace), median, before and after: beginner 37 and 38 s, casual 56 and 63 s, ace 118 and 145 s. The longest tenth of ace flights went from over 183 s to over 287 s. The final version gave the ace 183 s over 40 flights. Duels are still even between equals (12:12), and skill decides them (21:3 for expert against casual).
+
+The Hauler had fallen behind and got a bigger bonus and quicker steering (expert bot, 40 flights: 2,429 points against 2,036 for Classic).
+
+Found by the bots and fixed: an order given right before moving on kept the next region from starting.
+
+Still weak: Sound, real phones and people are still untested. Parts were balanced only as a whole, not one by one.
+
+## First round, 24 December 2026
 
 Played by Claude in a real browser with real clicks and key presses. The clock was held between moves (`lag.go(ms)` on the local server), so this tests decisions and clarity, not reflexes. Bots supplied the numbers. No person has played it yet.
 
-## What was wrong
+### What was wrong
 
 | Finding | Change |
 |---|---|
@@ -17,7 +39,7 @@ Played by Claude in a real browser with real clicks and key presses. The clock w
 | The G in the title read as a C | Redrawn, and the coloured echoes no longer show through it |
 | Hints covered the far zone on upright phones | Flatter; on tall phones they sit outside the field |
 
-## New, all built on orders being real objects
+### New, all built on orders being real objects
 
 - **Last-second saves**: the thrill of the delay, now rewarded.
 - **Eavesdropper**: takes any order that touches it and obeys. Send a decoy at a rock, then the real order right behind it.
@@ -26,7 +48,7 @@ Played by Claude in a real browser with real clicks and key presses. The clock w
 - **18 goals and three more probes** (Echo, Express, Hauler) that change how you fly, and a **flight of the day**. No streaks, no waiting.
 - **Duel**: two comets, double hauls in the last 20 seconds, a tally of matches won. A first version let crashes go unpunished and made results random (expert beat casual only 26:14), so a crash now costs all but the best disc.
 
-## Numbers (bots, 20 flights each, median)
+### Numbers (bots, 20 flights each, median)
 
 | Bot | Before | Now |
 |---|---|---|
@@ -40,7 +62,7 @@ The expert bot flies blindly into radio shadows, which is what ends most of its 
 
 Duels, 24 matches each: casual v casual 12:12, expert v casual 18:6, casual v beginner 20:4, expert v beginner 23:1.
 
-## Checked
+### Checked
 
 - Copying the result: right text in the clipboard, in German.
 - Blocked storage: starts, plays, keeps best score and goals for the session, no errors.
@@ -48,7 +70,7 @@ Duels, 24 matches each: casual v casual 12:12, expert v casual 18:6, casual v be
 - Saved best score from the previous version still loads.
 - Menus at 360x640, 390x844, 844x390 (now two columns) and 1280x800; results at 390x844, 844x390 and 1280x800.
 
-## Still weak
+### Still weak
 
 - Nobody has listened to the sounds, and nobody has played it on a real phone or in pairs.
 - Best scores from the first version are easy to beat now, because points come faster.

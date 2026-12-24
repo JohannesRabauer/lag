@@ -71,5 +71,10 @@ export const play = {
   extra: () => { [523, 659, 784, 1047].forEach((q, i) => tone(q, 0.2, { vol: 0.22, at: 0.4 + i * 0.09 })); },
   final: () => { for (const at of [0, 0.18, 0.36]) tone(at > 0.3 ? 880 : 587, 0.15, { vol: 0.24, at }); },
   goal: () => { [659, 784, 988].forEach((q, i) => tone(q, 0.18, { vol: 0.18, at: 0.12 + i * 0.1, type: 'sine' })); },
+  shatter: () => { hiss(0.25, 3000, 0.35); tone(300, 0.12, { to: 90, vol: 0.28 }); },
+  bump: () => { tone(160, 0.16, { to: 420, vol: 0.32 }); tone(420, 0.18, { to: 300, vol: 0.2, at: 0.12 }); },
+  hold: () => tone(300, 0.08, { to: 240, vol: 0.16 }),
+  choice: () => { [392, 523, 659, 784, 1047].forEach((q, i) => tone(q, 0.26, { vol: 0.22, at: i * 0.08 })); },
+  fit: () => { tone(220, 0.06, { vol: 0.26, type: 'square' }); tone(330, 0.09, { vol: 0.22, type: 'square', at: 0.09 }); },
   over: () => { tone(392, 0.25, { vol: 0.22 }); tone(330, 0.25, { vol: 0.22, at: 0.2 }); tone(262, 0.5, { vol: 0.24, at: 0.4 }); },
 };

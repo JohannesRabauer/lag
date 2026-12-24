@@ -21,7 +21,7 @@ if (part === 'solo') for (const control of controls.split(',')) {
     const per = (k) => (runs.reduce((a, g) => a + g.players[0].stats[k], 0) / N).toFixed(1);
     console.log(control.padEnd(6), b.padEnd(9), `time ${median(t).toFixed(0)}s (${Math.min(...t).toFixed(0)}-${Math.max(...t).toFixed(0)})`.padEnd(20),
       `score ${median(s)} (${Math.min(...s)}-${Math.max(...s)})`.padEnd(26), `lost ${lost.toFixed(0)}%`, JSON.stringify(ends),
-      `saves ${per('saves')} spies ${per('spies')} comets ${per('comet')} wrecks ${per('wrecks')}`);
+      `region ${median(runs.map((g) => g.region))} (max ${Math.max(...runs.map((g) => g.region))}) saves ${per('saves')} spies ${per('spies')} comets ${per('comet')} wrecks ${per('wrecks')}`);
   }
 }
 if (part === 'gear') for (const gear of Object.keys(GEARS)) for (const b of ['casual', 'expert']) {

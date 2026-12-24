@@ -6,6 +6,7 @@ export const GOALS = [
   { id: 'points', n: 200, done: own((s, p) => p.score >= 200) },
   { id: 'relay', done: own((s) => s.relays >= 1) },
   { id: 'deep', n: 120, done: own((s) => s.deep >= 1) },
+  { id: 'region', n: 2, done: own((s) => s.regions >= 2) },
   { id: 'save', done: own((s) => s.saves >= 1) },
   { id: 'wreck', done: own((s) => s.wrecks >= 1) },
   { id: 'comet', done: own((s) => s.comet >= 1) },
@@ -13,13 +14,17 @@ export const GOALS = [
   { id: 'spy', done: own((s) => s.spies >= 1) },
   { id: 'storm', done: own((s) => s.storm >= 1) },
   { id: 'points', n: 1000, done: own((s, p) => p.score >= 1000) },
+  { id: 'region', n: 3, done: own((s) => s.regions >= 3) },
   { id: 'clean', n: 600, done: own((s, p) => p.score >= 600 && s.crashes === 0) },
   { id: 'trip', n: 6, done: own((s) => s.bigTrip >= 6) },
+  { id: 'geysers', n: 3, done: own((s) => s.geyserTrips >= 3) },
   { id: 'saves', n: 3, done: own((s) => s.saves >= 3) },
   { id: 'time', n: 2, done: own((s, p, g) => g.t >= 120) },
   { id: 'haul', n: 1000, done: own((s) => s.bestHaul >= 1000) },
+  { id: 'region', n: 5, done: own((s) => s.regions >= 5) },
   { id: 'spies', n: 2, done: own((s) => s.spies >= 2) },
   { id: 'points', n: 3000, done: own((s, p) => p.score >= 3000) },
+  { id: 'region', n: 8, done: own((s) => s.regions >= 8) },
 ];
 export const keyOf = (goal) => goal.id + (goal.n ?? '');
 export const UNLOCKS = { classic: 0, echo: 3, express: 6, hauler: 9 };

@@ -36,9 +36,26 @@ export const GEARS = {
   classic: { battery: BATTERY, signal: 1, pay: 1, haul: HAUL_BONUS, turn: TURN_RATE },
   echo: { battery: 34, signal: 1, pay: 1, haul: HAUL_BONUS, turn: TURN_RATE, echo: 0.45 },
   express: { battery: BATTERY, signal: 1.8, pay: 0.7, haul: HAUL_BONUS, turn: TURN_RATE },
-  hauler: { battery: BATTERY, signal: 1, pay: 0.9, haul: 0.4, turn: 4 },
+  hauler: { battery: BATTERY, signal: 1, pay: 0.9, haul: 0.55, turn: 5 },
 };
 const DISHES = [{ x: 70, y: H / 2 }, { x: W - 70, y: H / 2 }];
+
+// A solo flight is a journey. Enough points in one region and the antenna moves on.
+export const REGIONS = [
+  { id: 'dunes', rules: [] },
+  { id: 'geysers', rules: ['geysers'] },
+  { id: 'dust', rules: ['dust'] },
+  { id: 'caravan', rules: ['rover'] },
+  { id: 'wild', rules: null },            // from here on: two rules at once, picked anew each time
+];
+export const regionOf = (n) => REGIONS[Math.min(n, REGIONS.length) - 1];
+// Points needed to leave region n: 500, 1400, 2700, 4400, 6500 ...
+export const quota = (n) => n * 300 + n * n * 200;
+export const PARTS = ['magnet', 'anchor', 'bumper', 'drill', 'relay', 'tailwind', 'thrill'];
+export const DUST_SLOW = 0.4;
+export const GEYSER = { period: 6, warn: 1.5, blow: 1.4, r: 38 };
+export const HOLD = 1.3;
+export const ROVER = { reach: 150, pace: 0.35 };
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -80,6 +97,7 @@ export function createGame({ mode = 'solo', seed = 1, gear = 'classic' } = {}) {
     mode, seed, gear, rand: rng(seed), t: 0, started: false, over: false, result: null,
     players: [], rocks: [], gems: [], relays: [], pulses: [], events: [],
     nextId: 1, rockTimer: 0, gemTimers: [], relayTimers: [],
+    region: 1, rules: [], since: 0, choice: null, moving: 0, geysers: [], dust: [],
     spies: [], wrecks: [], storm: 0, coming: null, act: 0, nextAct: mode === 'duel' ? 19 : 13, finalCall: false,
   };
   const n = mode === 'duel' ? 2 : 1;
@@ -88,11 +106,12 @@ export function createGame({ mode = 'solo', seed = 1, gear = 'classic' } = {}) {
       id: i, dish: { ...DISHES[i] }, x: DISHES[i].x, y: DISHES[i].y,
       ang: i ? Math.PI : 0, goal: null, want: null, state: 'docked', wait: 0,
       gear: GEARS[gear] ?? GEARS.classic, echoes: [], save: null, rim: { next: 0 }, tags: {}, extra: 0,
-      lives: LIVES, cargo: [], score: 0, away: false, battery: (GEARS[gear] ?? GEARS.classic).battery,
+      lives: LIVES, cargo: [], parts: [], hold: 0, spot: null, homing: false, bumper: false, safe: 0,
+      score: 0, away: false, battery: (GEARS[gear] ?? GEARS.classic).battery,
       cooldown: 0, queued: null, seq: 0, obeyed: 0, relay: null, lastCause: null,
       stats: {
         sent: 0, lost: 0, stolen: 0, maxDelay: 0, bestHaul: 0, crashes: 0, bigTrip: 0,
-        relays: 0, saves: 0, spies: 0, wrecks: 0, deep: 0, comet: 0, storm: 0,
+        relays: 0, saves: 0, regions: 1, parts: 0, geyserTrips: 0, spies: 0, wrecks: 0, deep: 0, comet: 0, storm: 0,
       },
     });
   }
@@ -104,14 +123,84 @@ export function createGame({ mode = 'solo', seed = 1, gear = 'classic' } = {}) {
       addGem(g, { x: W - p.x, y: H - p.y }, 0);
     }
     g.relays.push({ id: g.nextId++, x: W / 2, y: H / 2, owner: -1, life: 0 });
-  } else {
-    addGem(g, { x: 230, y: H / 2 - 70 }, 0);           // the first one is close and easy
-    for (const z of [1, 1, 2, 2, 3]) addGem(g, zoneSpot(g, z), z);
-    addRelay(g);
-    spawnRock(g, true);
-    spawnRock(g, true);
-  }
+  } else furnish(g);
   return g;
+}
+
+// Fills a solo region. The first disc is close and easy.
+function furnish(g) {
+  if (g.rules.includes('geysers')) {
+    for (const [x, y] of [[330, 130], [350, 470], [560, 300], [720, 120], [740, 480]]) {
+      g.geysers.push({ x: x + (g.rand() - 0.5) * 70, y: y + (g.rand() - 0.5) * 60, at: g.rand() * GEYSER.period });
+    }
+  }
+  if (g.rules.includes('dust')) {
+    for (const [x, y] of [[380, 170], [430, 440], [660, 300]]) {
+      g.dust.push({ x: x + (g.rand() - 0.5) * 90, y: y + (g.rand() - 0.5) * 70, r: 82 + g.rand() * 26 });
+    }
+  }
+  addGem(g, { x: 230, y: H / 2 - 70 }, 0);
+  for (const z of [1, 1, 2, 2, 3]) addGem(g, zoneSpot(g, z), z);
+  addRelay(g);
+  for (let i = 0; i < Math.min(4, 1 + g.region); i++) spawnRock(g, true);
+}
+
+// The player picked a part (or a spare probe): on to the next region with a full battery.
+export function choose(g, i) {
+  if (!g.choice) return false;
+  const p = g.players[0], part = g.choice[i];
+  if (part === 'spare') p.lives++; else p.parts.push(part);
+  p.stats.parts++;
+  p.lives++;                                            // each region won brings a fresh probe
+  g.choice = null;
+  g.region++;
+  g.since = 0;
+  p.stats.regions = g.region;
+  g.rules = regionOf(g.region).rules ?? shuffle(g, ['geysers', 'dust', 'rover']).slice(0, 2);
+  Object.assign(g, { rocks: [], gems: [], relays: [], pulses: [], spies: [], wrecks: [], geysers: [], dust: [], gemTimers: [], relayTimers: [], storm: 0, coming: null, rockTimer: 1, started: false });
+  g.nextAct = g.t + 9;
+  p.dish.y = H / 2;
+  Object.assign(p, { state: 'docked', x: p.dish.x, y: p.dish.y, ang: 0, relay: null, goal: null, want: null, spot: null, hold: 0, queued: null, cooldown: 0, wait: 0, away: false, save: null, echoes: [], cargo: [], tags: {}, battery: p.gear.battery, bumper: p.parts.includes('bumper'), safe: 0 });
+  furnish(g);
+  g.events.push({ type: 'region', region: g.region, id: regionOf(g.region).id });
+  return true;
+}
+function shuffle(g, list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(g.rand() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; }
+  return a;
+}
+const has = (p, part) => p.parts.includes(part);
+
+// 0 quiet, 1 about to blow, 2 blowing. A blowing geyser is as solid as a rock.
+export function geyserState(g, q, ahead = 0) {
+  const t = (g.since + ahead + q.at) % GEYSER.period;
+  return t > GEYSER.period - GEYSER.blow ? 2 : t > GEYSER.period - GEYSER.blow - GEYSER.warn ? 1 : 0;
+}
+// Everything solid, as it will be `ahead` seconds from now.
+export function solids(g, ahead = 0) {
+  const list = ahead ? g.rocks.map((o) => ({ x: o.x + o.vx * ahead, y: o.y + o.vy * ahead, r: o.r, rock: o })) : g.rocks.map((o) => ({ x: o.x, y: o.y, r: o.r, rock: o }));
+  for (const q of g.geysers) if (geyserState(g, q, ahead) === 2) list.push({ x: q.x, y: q.y, r: GEYSER.r, geyser: q });
+  return list;
+}
+const inDust = (g, p) => g.dust.some((d) => dist(d, p) < d.r);
+// Seconds a signal needs from a to b, slower through dust.
+function travel(g, a, b, speed) {
+  const l = dist(a, b);
+  let time = l / speed;
+  for (const d of g.dust) {
+    const off = segLineDist(d, a, b);
+    if (off.d >= d.r || !l) continue;
+    const half = Math.sqrt(d.r * d.r - off.d * off.d);
+    const inside = Math.max(0, Math.min(l, off.at + half) - Math.max(0, off.at - half));
+    time += inside / speed * (1 / DUST_SLOW - 1);
+  }
+  return time;
+}
+function segLineDist(p, a, b) {
+  const l = dist(a, b) || 1, ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
+  const at = (p.x - a.x) * ux + (p.y - a.y) * uy;
+  return { at, d: Math.abs((p.x - a.x) * uy - (p.y - a.y) * ux) };
 }
 
 function addGem(g, p, slot) { g.gems.push({ id: g.nextId++, x: p.x, y: p.y, slot }); }
@@ -122,6 +211,7 @@ function freeSpot(g, make) {
     p = make();
     if (g.players.every((q) => dist(q.dish, p) > 110) &&
       g.gems.every((o) => dist(o, p) > 80) && g.relays.every((o) => dist(o, p) > 70) &&
+      g.geysers.every((o) => dist(o, p) > GEYSER.r + 34) &&
       g.rocks.every((o) => dist(o, p) > o.r + 40)) break;
   }
   return p;
@@ -162,7 +252,8 @@ function makeRock(g, inside) {
     const far = { x: x + rock.vx * 100, y: y + rock.vy * 100 };
     const back = { x: x - rock.vx * 100, y: y - rock.vy * 100 };
     // Dishes stay clear, and nothing pops up on top of a probe.
-    if (DISHES.slice(0, g.players.length).every((d) => segDist(d, g.mode === 'duel' ? back : rock, far) > r + 115) &&
+    const homes = g.rules.includes('rover') ? [-1, 0, 1].map((k) => ({ x: DISHES[0].x, y: H / 2 + k * ROVER.reach })) : DISHES.slice(0, g.players.length);
+    if (homes.every((d) => segDist(d, g.mode === 'duel' ? back : rock, far) > r + 115) &&
       g.players.every((p) => dist(p, rock) > r + 110) &&
       g.rocks.every((o) => dist(o, rock) > r + o.r + 30)) {
       if (!inside) announceRock(rock);
@@ -258,7 +349,7 @@ function stepSpies(g, dt) {
       if (c.type === 'goto' && dist(s, c) > 8) s.ang = Math.atan2(c.y - s.y, c.x - s.x);
       else if (c.type === 'head') s.ang = c.ang;
       s.x += Math.cos(s.ang) * 170 * dt; s.y += Math.sin(s.ang) * 170 * dt;
-      const boom = g.rocks.some((r) => dist(r, s) < r.r + 10) || s.x < EDGE || s.y < EDGE || s.x > W - EDGE || s.y > H - EDGE;
+      const boom = solids(g).some((r) => dist(r, s) < r.r + 10) || s.x < EDGE || s.y < EDGE || s.x > W - EDGE || s.y > H - EDGE;
       if (boom) {
         const value = Math.round(SPY_POINTS * p.gear.pay);
         p.stats.spies++;
@@ -298,32 +389,32 @@ function award(g, p, value) {
 }
 
 export function lineClear(g, a, b) {
-  for (const r of g.rocks) if (segDist(r, a, b) < r.r) return false;
+  for (const r of solids(g)) if (segDist(r, a, b) < r.r) return false;
   return true;
 }
 
 // Which way would a signal sent now travel, how long would it take, would it get through?
 export function link(g, p) {
-  const d = dist(p.dish, p), speed = signalSpeed(g, p);
-  const direct = { relay: null, delay: d / speed, clear: lineClear(g, p.dish, p) };
+  const speed = signalSpeed(g, p);
+  const direct = { relay: null, delay: travel(g, p.dish, p, speed), clear: lineClear(g, p.dish, p) };
   const r = p.relay;
   if (!r) return direct;
   const via = {
     relay: r,
-    delay: dist(p.dish, r) / speed + dist(r, p) / (speed * RELAY_BOOST),
+    delay: travel(g, p.dish, r, speed) + travel(g, r, p, speed * RELAY_BOOST),
     clear: lineClear(g, p.dish, r) && lineClear(g, r, p),
   };
   if (via.clear !== direct.clear) return via.clear ? via : direct;
   return via.delay < direct.delay ? via : direct;
 }
 
-export const probeSpeed = (g) => (g.mode === 'duel' ? 140 : 130 + Math.min(45, g.t * 0.25));
-export const batteryDrain = (g) => 1 + g.t / 220;
+export const probeSpeed = (g, p) => (g.mode === 'duel' ? 140 : 130 + Math.min(45, g.t * 0.25)) * (p?.homing && has(p, 'tailwind') ? 1.4 : 1);
+// Each region starts calmer than the last one ended, but never as calm as the one before.
+export const batteryDrain = (g) => 1 + g.since / 200 + (g.region - 1) * 0.08;
 // Seconds until an order reaches its probe, as things stand.
 export function eta(g, q) {
   const p = g.players[q.owner], speed = signalSpeed(g, p) * (q.fast ? RELAY_BOOST : 1);
-  const first = Math.max(0, dist({ x: q.ox, y: q.oy }, q.via || p) - q.r) / speed;
-  return first + (q.via ? dist(q.via, p) / (speed * RELAY_BOOST) : 0);
+  return travel(g, q, q.via || p, speed) + (q.via ? travel(g, q.via, p, speed * RELAY_BOOST) : 0);
 }
 
 // Keys only know eight directions and swipes are rough. If something worth flying to lies
@@ -344,13 +435,16 @@ export function steer(g, i, ang, width = 0.36) {
   }
   for (const o of g.wrecks) look(o, 380);
   if (p.cargo.length) look(p.dish, W);
+  if (best === p.dish) return { type: 'goto', x: best.x, y: best.y, home: true };
   return best ? { type: 'goto', x: best.x, y: best.y } : { type: 'head', ang };
 }
 
 // cmd: {type:'head', ang} | {type:'goto', x, y} | {type:'turn', by}
 export function send(g, i, cmd) {
   const p = g.players[i];
-  if (!p || g.over) return false;
+  if (!p || g.over || g.choice || g.moving > 0) return false;
+  // An order to the antenna means "come home", wherever it may have rolled by then.
+  if (cmd.type === 'goto' && dist(cmd, p.dish) < HOME_R) cmd = { ...cmd, home: true };
   if (p.state === 'dead') {                             // tap a little early and the next probe goes at once
     if (p.wait > 0.5 || (g.mode === 'solo' && p.lives <= 0)) return false;
     p.queued = cmd;
@@ -395,13 +489,15 @@ function transmit(g, p, cmd, seq, echo) {
 // A rock, the rim of its own dish's chart, or nothing.
 export function doomed(g, p, ahead) {
   let { x, y, ang } = p;
-  const v = probeSpeed(g), dt = 1 / 30;
+  if (p.hold > ahead || p.safe > ahead) return null;
+  const v = probeSpeed(g, p), dt = 1 / 30;
   for (let t = dt; t <= ahead; t += dt) {
     if (p.goal && dist({ x, y }, p.goal) > 20) ang = Math.atan2(p.goal.y - y, p.goal.x - x);
     else if (p.want !== null && !p.goal) ang = p.want;
     x += Math.cos(ang) * v * dt; y += Math.sin(ang) * v * dt;
-    const r = g.rocks.find((o) => Math.hypot(o.x + o.vx * t - x, o.y + o.vy * t - y) < o.r + PROBE_R - 3);
-    if (r) return r;
+    if (p.spot && has(p, 'anchor') && Math.hypot(p.spot.x - x, p.spot.y - y) < 14) return null;
+    const r = solids(g, t).find((o) => Math.hypot(o.x - x, o.y - y) < o.r + PROBE_R - 3);
+    if (r) return r.rock ?? r.geyser;
     if (x < EDGE || y < EDGE || x > W - EDGE || y > H - EDGE) return p.rim;
   }
   return null;
@@ -410,16 +506,32 @@ export function doomed(g, p, ahead) {
 function obey(p, cmd) {
   p.goal = null;
   p.want = null;
-  if (cmd.type === 'goto') p.goal = { x: cmd.x, y: cmd.y };
+  p.spot = null;
+  p.hold = 0;
+  p.homing = !!cmd.home;
+  if (cmd.home) p.goal = p.dish;
+  else if (cmd.type === 'goto') { p.goal = { x: cmd.x, y: cmd.y }; p.spot = p.goal; }
   else if (cmd.type === 'head') p.want = cmd.ang;
   else p.want = p.ang + cmd.by;
 }
 
 export function step(g) {
-  if (g.over) return;
+  if (g.over || g.choice) return;
   const dt = STEP;
+  if (g.moving > 0) {                                   // a breath to enjoy it, then the choice
+    g.moving -= dt;
+    if (g.moving <= 0) {
+      const p = g.players[0], left = shuffle(g, PARTS.filter((k) => !has(p, k)));
+      g.choice = [...left, 'spare', 'spare'].slice(0, 2);
+      if (g.choice[1] === 'spare' && g.choice[0] === 'spare') g.choice.pop();
+      g.events.push({ type: 'choice' });
+    }
+    return;
+  }
   if (!g.started) { stepPulses(g, dt); return; }        // the clock waits for the first command
   g.t += dt;
+  g.since += dt;
+  if (g.rules.includes('rover')) g.players[0].dish.y = H / 2 + Math.sin(g.since * ROVER.pace) * ROVER.reach;
   for (const r of g.rocks) {
     r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.spin * dt; r.wait = Math.max(0, r.wait - dt);
     if (r.x > 0 && r.x < W && r.y > 0 && r.y < H) r.entered = true;
@@ -479,10 +591,10 @@ function stepProbe(g, p, dt) {
   if (p.save) {
     p.save.t -= dt;
     if (p.save.t <= 0) {
-      const { delay } = p.save, value = Math.max(10, Math.round(delay * 10) * 5);
+      const { delay } = p.save, value = Math.max(10, Math.round(delay * 10) * 5) * (has(p, 'thrill') ? 3 : 1);
       p.save = null;
       p.stats.saves++;
-      if (g.mode === 'solo') p.battery = Math.min(p.gear.battery, p.battery + 2);
+      if (g.mode === 'solo') p.battery = Math.min(p.gear.battery, p.battery + (has(p, 'thrill') ? 6 : 2));
       g.events.push({ type: 'save', player: p.id, value, delay, x: p.x, y: p.y });
       award(g, p, value);
     }
@@ -495,17 +607,21 @@ function stepProbe(g, p, dt) {
   if (p.want !== null) {
     const d = wrap(p.want - p.ang);
     const m = p.gear.turn * dt;
-    if (Math.abs(d) <= m) { p.ang = wrap(p.want); p.want = null; p.goal = null; }
+    if (Math.abs(d) <= m) { p.ang = wrap(p.want); p.want = null; if (p.goal !== p.dish) p.goal = null; }
     else p.ang = wrap(p.ang + Math.sign(d) * m);
   }
-  const v = probeSpeed(g);
+  p.safe = Math.max(0, p.safe - dt);
+  if (p.spot && has(p, 'anchor') && dist(p, p.spot) < 14) { p.hold = HOLD; p.spot = null; g.events.push({ type: 'hold', player: p.id }); }
+  p.hold = Math.max(0, p.hold - dt);
+  const v = p.hold > 0 ? 0 : probeSpeed(g, p);
   p.x += Math.cos(p.ang) * v * dt;
   p.y += Math.sin(p.ang) * v * dt;
   p.stats.maxDelay = Math.max(p.stats.maxDelay, dist(p, p.dish) / signalSpeed(g, p));
+  const reach = has(p, 'magnet') ? 62 : GEM_R;
 
   for (let i = g.gems.length - 1; i >= 0; i--) {
     const gem = g.gems[i];
-    if (dist(gem, p) < GEM_R) {
+    if (dist(gem, p) < reach) {
       const value = gemValue(g, p, gem);
       p.cargo.push(value);
       const tag = (k) => { p.tags[k] = (p.tags[k] || 0) + 1; };
@@ -517,7 +633,7 @@ function stepProbe(g, p, dt) {
     }
   }
   g.wrecks = g.wrecks.filter((w) => {
-    if (dist(w, p) >= GEM_R + 6) return true;
+    if (dist(w, p) >= reach + 6) return true;
     p.cargo.push(...w.cargo);
     for (const k in w.tags) p.tags[k] = (p.tags[k] || 0) + w.tags[k];
     p.stats.wrecks++;
@@ -529,7 +645,7 @@ function stepProbe(g, p, dt) {
       if (p.relay) dropRelay(g, p);
       if (r.owner >= 0) g.players[r.owner].relay = null;
       r.owner = p.id;
-      r.life = RELAY_LIFE;
+      r.life = r.full = RELAY_LIFE * (has(p, 'relay') ? 2.5 : 1);
       p.relay = r;
       p.stats.relays++;
       g.events.push({ type: 'relay', player: p.id, x: r.x, y: r.y });
@@ -543,19 +659,32 @@ function stepProbe(g, p, dt) {
     if (g.mode === 'solo') p.battery = Math.min(p.gear.battery, p.battery + 3 + value * 0.2);
     g.events.push({ type: 'bank', player: p.id, value, count: p.cargo.length });
     award(g, p, value);
+    if (g.rules.includes('geysers')) p.stats.geyserTrips++;
+    if (g.mode === 'solo' && p.score >= quota(g.region)) g.moving = 1.1;
     p.cargo = [];
     p.tags = {};
   }
   // Home: land, unless the next order is already on its way.
   if (dist(p, p.dish) > HOME_R + 15) p.away = true;
-  else if (p.away && dist(p, p.dish) < HOME_R && !g.pulses.some((q) => q.owner === p.id && q.seq > p.obeyed)) {
-    Object.assign(p, { state: 'docked', away: false, goal: null, want: null, save: null, echoes: [] });
+  else if (p.away && dist(p, p.dish) < HOME_R && (g.moving > 0 || !g.pulses.some((q) => q.owner === p.id && q.seq > p.obeyed))) {
+    Object.assign(p, { state: 'docked', ang: p.id ? Math.PI : 0, away: false, goal: null, want: null, save: null, echoes: [] });
     g.events.push({ type: 'landed', player: p.id });
     return;
   }
-  const hit = g.rocks.some((r) => dist(r, p) < r.r + PROBE_R - 3);
+  const hit = p.safe > 0 ? null : solids(g).find((r) => dist(r, p) < r.r + PROBE_R - 3);
   const out = p.x < EDGE || p.y < EDGE || p.x > W - EDGE || p.y > H - EDGE;
-  if (hit || out) crash(g, p, hit ? 'rock' : 'edge');
+  if (!hit && !out) return;
+  if (p.bumper) {                                       // once per region: bounce off, towards home
+    p.bumper = false;
+    p.safe = 0.9;
+    p.x = Math.max(EDGE + 4, Math.min(W - EDGE - 4, p.x)); p.y = Math.max(EDGE + 4, Math.min(H - EDGE - 4, p.y));
+    p.ang = Math.atan2(p.dish.y - p.y, p.dish.x - p.x);
+    p.goal = p.want = p.spot = p.save = null;
+    p.hold = 0;
+    g.events.push({ type: 'bump', player: p.id, x: p.x, y: p.y });
+    return;
+  }
+  crash(g, p, out && !hit ? 'edge' : hit.geyser ? 'geyser' : 'rock');
 }
 
 function crash(g, p, cause) {
@@ -600,16 +729,24 @@ function stepPulses(g, dt) {
     const p = g.players[q.owner];
     q.age += dt;
     if (q.seq < p.obeyed || (q.echo && q.seq === p.obeyed)) return false;   // already arrived, or overtaken
-    q.r += signalSpeed(g, p) * (q.fast ? RELAY_BOOST : 1) * dt;
+    q.r += signalSpeed(g, p) * (g.dust.length && inDust(g, q) ? DUST_SLOW : 1) * (q.fast ? RELAY_BOOST : 1) * dt;
     const to = q.via || p;
     const o = { x: q.ox, y: q.oy };
     const d = dist(o, to);
     const k = d > 0 ? Math.min(1, q.r / d) : 1;
     q.x = o.x + (to.x - o.x) * k;
     q.y = o.y + (to.y - o.y) * k;
-    if (g.rocks.some((r) => dist(r, q) < r.r)) {
+    const wall = solids(g).find((r) => dist(r, q) < r.r);
+    if (wall) {
       if (!q.echo) p.stats.lost++;
-      g.events.push({ type: 'swallowed', player: p.id, x: q.x, y: q.y });
+      if (wall.rock && has(p, 'drill')) {
+        g.rocks = g.rocks.filter((o) => o !== wall.rock);
+        g.rockTimer = Math.max(g.rockTimer, 3);
+        g.events.push({ type: 'shatter', player: p.id, x: wall.x, y: wall.y, r: wall.r });
+      } else {
+        if (wall.rock) wall.rock.fed = g.t;
+        g.events.push({ type: 'swallowed', player: p.id, x: q.x, y: q.y });
+      }
       return false;
     }
     const spy = g.spies.find((s) => s.busy <= 0 && dist(s, q) < STEAL_R + 4);
@@ -653,7 +790,7 @@ function stepPulses(g, dt) {
 }
 
 export function rockTarget(g) {
-  return g.mode === 'duel' ? Math.min(7, 4 + g.t / 20) : Math.min(11, 2 + g.t / 14);
+  return g.mode === 'duel' ? Math.min(7, 4 + g.t / 20) : Math.min(11, 1 + g.region * 1.2 + g.since / 16);
 }
 
 function stepSpawns(g, dt) {

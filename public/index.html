@@ -4,87 +4,110 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Lag</title>
-<meta name="description" content="Steer a distant probe by radio. Your orders fly there first.">
+<meta name="description" content="Steer a distant probe by radio. Your orders have to fly there first.">
 <meta name="theme-color" content="#d99a2b">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="series.css">
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/main.js"></script>
 </head>
-<body data-mode="solo" data-screen="menu">
+<body class="gs" data-mode="solo" data-screen="menu">
 <canvas id="field" tabindex="0" role="application" data-aria="field"></canvas>
 
-<div id="table" aria-hidden="false">
+<div id="table">
   <header class="hud" id="hud0">
-    <div class="cell mark" aria-hidden="true"></div>
-    <div class="cell"><span class="k" data-t="score"></span><b class="v" data-v="score">0</b></div>
-    <div class="cell solo wide"><span class="k" data-t="battery"></span>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-aria="battery"><i></i></div></div>
-    <div class="cell solo"><span class="k" data-t="probes"></span><b class="v lives" data-v="lives"></b></div>
-    <div class="cell"><span class="k" data-t="cargo"></span><b class="v" data-v="cargo">0</b></div>
-    <div class="cell duel"><span class="k" data-t="time"></span><b class="v" data-v="time"></b></div>
-    <button class="icon" id="pause" data-aria="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+    <div class="cell mark duel" data-icon="player1"></div>
+    <div class="cell"><b class="gs-score" data-v="score">0</b><span class="gs-label solo" data-v="quota"></span></div>
+    <div class="cell solo energy">
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-aria="battery"><i></i></div>
+      <div class="under"><span class="lives" data-v="lives"></span><span class="gs-label"><span data-t="cargo"></span> <b data-v="cargo">0</b></span></div>
+    </div>
+    <div class="cell duel"><span class="gs-label"><span data-t="cargo"></span> <b data-v="cargo2">0</b></span><span class="gs-label"><span data-t="time"></span> <b data-v="time"></b></span></div>
+    <div class="parts solo" id="fitted" aria-hidden="true"></div>
   </header>
+  <div id="tools">
+    <button class="gs-btn icon" id="pause" type="button" data-aria="pause" data-icon="pause"></button>
+    <button class="gs-btn icon mute" type="button"></button>
+  </div>
   <div id="arena"></div>
   <header class="hud duel" id="hud1">
-    <div class="cell mark" aria-hidden="true"></div>
-    <div class="cell"><span class="k" data-t="score"></span><b class="v" data-v="score">0</b></div>
-    <div class="cell"><span class="k" data-t="cargo"></span><b class="v" data-v="cargo">0</b></div>
-    <div class="cell"><span class="k" data-t="time"></span><b class="v" data-v="time"></b></div>
+    <div class="cell mark" data-icon="player2"></div>
+    <div class="cell"><b class="gs-score" data-v="score">0</b></div>
+    <div class="cell"><span class="gs-label"><span data-t="cargo"></span> <b data-v="cargo2">0</b></span><span class="gs-label"><span data-t="time"></span> <b data-v="time"></b></span></div>
   </header>
 </div>
-<p class="hint" id="hint0" hidden></p>
-<p class="hint" id="hint1" hidden></p>
-<p class="toast" id="toast" hidden></p>
+<p class="hint gs-hint" id="hint0" hidden></p>
+<p class="hint gs-hint" id="hint1" hidden></p>
 <div id="live" class="sr" aria-live="polite"></div>
 
-<main id="menu" class="sheet">
-  <h1 aria-label="Lag"><svg viewBox="-22 0 313 124" aria-hidden="true">
-    <defs>
-      <path id="gl" d="M0 0h36v68h50v34H0z"/>
-      <path id="ga" fill-rule="evenodd" d="M132 0 184 102H80zM132 52 118 80h28z"/>
-      <path id="gg" d="M274.1 13.1A51 51 0 1 0 291 51V42H243V62H263.6A26 26 0 1 1 257.4 31.7z"/>
-    </defs>
-    <g class="echo e3"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
-    <g class="echo e2"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
-    <g class="echo e1"><path class="paper" d="M132 40 165 95H99zM240 10 285 20 284 51 240 90a40 40 0 0 1 0-80z"/><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
-  </svg></h1>
-  <p class="tagline" data-t="tagline"></p>
-  <div class="buttons">
-    <button class="big" id="solo" data-t="solo"></button>
-    <button class="big second half" id="daily" data-t="daily"></button>
-    <button class="big second half" id="duel" data-t="duel"></button>
+<main id="menu" class="sheet"><div class="gs-card halves">
+  <div class="half">
+    <h1 class="gs-title"><svg viewBox="0 0 48 34" aria-hidden="true"><g stroke="#2b1b33" stroke-width="3" stroke-linejoin="round"><path d="M10 12 2 17l8 5z" fill="#fff6e0"/><path d="M19 17 9 6v22z" fill="#2b1b33"/><path d="M45 17Q33 6 11 10v14q22 4 34-7z" fill="#c8324f"/><circle cx="29" cy="17" r="5" fill="#fff6e0"/></g></svg>Lag</h1>
+    <p class="gs-tag" data-t="tagline"></p>
+    <p class="gs-note" id="best"></p>
+    <div id="gears" class="gears" role="group" data-aria="probe"></div>
+    <p class="gs-note" id="about" aria-live="polite"></p>
   </div>
-  <p class="small" id="controls"></p>
-  <div id="gears" class="gears" role="group" data-aria="probe"></div>
-  <p class="small tight" id="about" aria-live="polite"></p>
-  <div class="goals" id="goals"></div>
-  <p class="small strong" id="best"></p>
-  <div class="row settings"></div>
-</main>
+  <div class="half">
+    <button class="gs-btn main" type="button" id="solo" data-t="play"></button>
+    <div class="gs-row"><button class="gs-btn" type="button" id="duel" data-t="two"></button><button class="gs-btn" type="button" id="daily" data-t="daily"></button></div>
+    <div class="gs-row"><button class="gs-btn" type="button" id="openGoals" data-t="goals"></button><button class="gs-btn" type="button" id="openHelp" data-t="help"></button></div>
+    <div class="gs-foot">
+      <div class="gs-lang" role="group" data-aria="language"><button type="button" data-lang="de" data-aria="langDe" lang="de">DE</button><button type="button" data-lang="en" data-aria="langEn" lang="en">EN</button></div>
+      <button class="gs-btn icon mute" type="button"></button>
+      <button class="gs-btn" type="button" id="more" data-t="more"></button>
+    </div>
+  </div>
+</div></main>
 
-<section id="paused" class="sheet" role="dialog" aria-labelledby="pausedTitle" hidden>
-  <h2 id="pausedTitle" data-t="paused"></h2>
-  <div class="buttons">
-    <button class="big" id="resume" data-t="resume"></button>
-    <button class="big second" id="restart" data-t="restart"></button>
-    <button class="big second" id="toMenu" data-t="menu"></button>
-  </div>
-  <div class="row settings"></div>
-</section>
+<section id="goals" class="sheet" role="dialog" aria-labelledby="goalsTitle" hidden><div class="gs-card">
+  <h2 class="gs-title" id="goalsTitle" data-t="goals"></h2>
+  <p class="gs-tag" id="goalsCount"></p>
+  <ul class="gs-goals" id="goalList"></ul>
+  <p class="gs-note" id="lockedGears"></p>
+  <button class="gs-btn main back" type="button" data-t="back"></button>
+</div></section>
 
-<section id="result" class="sheet" role="dialog" aria-labelledby="resultTitle" hidden>
-  <h2 id="resultTitle"></h2>
-  <p class="why" id="why"></p>
-  <div id="figure"></div>
-  <p class="near" id="near"></p>
-  <div class="goals" id="goals2"></div>
-  <dl id="stats"></dl>
-  <p class="small" id="top"></p>
-  <div class="buttons">
-    <button class="big" id="again" data-t="again"></button>
-    <button class="big second" id="copy" data-t="copy"></button>
-    <button class="big second" id="toMenu2" data-t="menu"></button>
+<section id="help" class="sheet" role="dialog" aria-labelledby="helpTitle" hidden><div class="gs-card">
+  <h2 class="gs-title" id="helpTitle" data-t="help"></h2>
+  <ol class="steps"><li id="help1"></li><li data-t="help2"></li><li data-t="help3"></li><li data-t="help4"></li><li data-t="help5"></li></ol>
+  <p class="gs-note" id="helpKeys" data-t="helpKeys"></p>
+  <button class="gs-btn main back" type="button" data-t="back"></button>
+</div></section>
+
+<section id="paused" class="sheet" role="dialog" aria-labelledby="pausedTitle" hidden><div class="gs-card">
+  <h2 class="gs-title" id="pausedTitle" data-t="pause"></h2>
+  <p class="gs-tag" id="pausedParts"></p>
+  <button class="gs-btn main" type="button" id="resume" data-t="resume"></button>
+  <div class="gs-row"><button class="gs-btn" type="button" id="restart" data-t="restart"></button><button class="gs-btn" type="button" id="toMenu" data-t="menu"></button></div>
+  <div class="gs-foot">
+    <div class="gs-lang" role="group" data-aria="language"><button type="button" data-lang="de" data-aria="langDe" lang="de">DE</button><button type="button" data-lang="en" data-aria="langEn" lang="en">EN</button></div>
+    <button class="gs-btn icon mute" type="button"></button>
   </div>
-</section>
+</div></section>
+
+<section id="choice" class="sheet" role="dialog" aria-labelledby="choiceTitle" hidden><div class="gs-card">
+  <h2 class="gs-title" id="choiceTitle" data-t="choiceTitle"></h2>
+  <p class="gs-tag" id="choiceNew"></p>
+  <p class="gs-note" data-t="choicePick"></p>
+  <div class="offers" id="offers"></div>
+</div></section>
+
+<section id="result" class="sheet" role="dialog" aria-labelledby="resultTitle" hidden><div class="gs-card halves">
+  <div class="half">
+    <h2 class="gs-tag what" id="resultTitle"></h2>
+    <div id="figure"></div>
+    <p class="gs-new" id="record"></p>
+    <p class="gs-note" id="gap"></p>
+    <p class="gs-tag near" id="near"></p>
+    <p class="gs-note" id="flight"></p>
+  </div>
+  <div class="half">
+    <ul class="gs-goals" id="goals2"></ul>
+    <dl id="stats"></dl>
+    <button class="gs-btn main" type="button" id="again" data-t="again"></button>
+    <div class="gs-row"><button class="gs-btn" type="button" id="toMenu2" data-t="menu"></button><button class="gs-btn" type="button" id="copy" data-t="copy"></button></div>
+  </div>
+</div></section>
 </body>
 </html>

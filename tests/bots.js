@@ -1,5 +1,5 @@
 // Bots of different skill. They only use what a player can see.
-import { createGame, step, send, link, dist, wrap, steer, probeSpeed, batteryDrain, valueFor, gemValue, eta, segDist, rng, haulValue, STEP, W, H, EDGE, HOME_R, DUEL_TIME } from '../public/js/sim.js';
+import { createGame, choose, solids, step, send, link, dist, wrap, steer, probeSpeed, batteryDrain, valueFor, gemValue, eta, segDist, rng, haulValue, STEP, W, H, EDGE, HOME_R, DUEL_TIME } from '../public/js/sim.js';
 
 export const SKILLS = {
   // knowsLag: aims from where the probe will be. margin: how far it stays off rocks and edges.
@@ -12,6 +12,14 @@ export const SKILLS = {
   hugger: { every: 0.2, noise: 0.02, knowsLag: 1, look: 2.2, margin: 9, haul: 1, maxZone: 0, skip: 0, plans: true },
 };
 
+// Everything solid at a moment to come, remembered while one decision is made.
+let ahead = new Map();
+const later = (g, t) => {
+  const k = Math.round(t / 0.08);
+  if (!ahead.has(k)) ahead.set(k, solids(g, k * 0.08));
+  return ahead.get(k);
+};
+
 // How risky is flying on `ang` from (x,y), starting `delay` seconds from now?
 function danger(g, x, y, ang, delay, v, s) {
   let bad = 0;
@@ -19,10 +27,7 @@ function danger(g, x, y, ang, delay, v, s) {
     const px = x + Math.cos(ang) * v * t, py = y + Math.sin(ang) * v * t;
     const w = 1 + (s.look - t) * 2;
     if (px < EDGE + s.margin || py < EDGE + s.margin || px > W - EDGE - s.margin || py > H - EDGE - s.margin) return bad + w * 8;
-    for (const r of g.rocks) {
-      const at = t + delay * s.knowsLag;
-      if (Math.hypot(r.x + r.vx * at - px, r.y + r.vy * at - py) < r.r + 11 + s.margin) return bad + w * 8;
-    }
+    for (const r of later(g, t + delay * s.knowsLag)) if (Math.hypot(r.x - px, r.y - py) < r.r + 11 + s.margin) return bad + w * 8;
   }
   return bad;
 }
@@ -47,7 +52,7 @@ function foresee(g, p, orders, target, v, s, home, end) {
     x += Math.cos(a) * v * dt; y += Math.sin(a) * v * dt;
     const m = s.margin;
     let hit = x < EDGE + m || y < EDGE + m || x > W - EDGE - m || y > H - EDGE - m;
-    for (const r of g.rocks) if (Math.hypot(r.x + r.vx * t - x, r.y + r.vy * t - y) < r.r + 10 + m) hit = true;
+    for (const r of later(g, t)) if (Math.hypot(r.x - x, r.y - y) < r.r + 10 + m) hit = true;
     if (hit) {
       // Only what no later order could still prevent counts as a real crash.
       if (t < end - s.look + 0.9) return gain - 400 - p.cargo.length * 50 - (end - t) * 150;
@@ -68,7 +73,9 @@ export function makeBot(name, seed, control = 'goto', i = 0) {
   const rand = rng(seed * 7919 + 13 + i);
   let next = 0, planned = null, chosen = 0;
   return (g) => {
+    if (g.choice) { choose(g, Math.floor(rand() * g.choice.length)); planned = null; chosen = 0; next = 0; return; }
     if (g.t < next && g.started) return;
+    ahead = new Map();
     next = g.t + s.every * (0.7 + rand() * 0.6);
     const p = g.players[i];
     if (p.state === 'dead') { planned = null; return; }

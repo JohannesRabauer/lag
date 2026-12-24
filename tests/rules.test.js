@@ -294,3 +294,93 @@ test('coming home lands the probe, unless the next order is already under way', 
   run(g, 1);
   assert.equal(p.state, 'fly', 'launching does not land it again');
 });
+
+// ---------- the journey ----------
+const toChoice = (g) => {
+  g.players[0].score = S.quota(g.region) - 10;
+  Object.assign(g.players[0], { state: 'fly', x: 180, y: g.players[0].dish.y, ang: Math.PI, away: true, cargo: [60] });
+  g.rocks = []; g.spies = [];
+  const seen = run(g, 4, (s) => s.some((e) => e.type === 'choice'));
+  assert.ok(g.choice, 'a choice is offered');
+  return seen;
+};
+
+test('enough points move the antenna on, with a choice, a full battery and one more probe', () => {
+  const g = out();
+  toChoice(g);
+  assert.equal(g.choice.length, 2);
+  assert.notEqual(g.choice[0], g.choice[1]);
+  assert.equal(S.send(g, 0, { type: 'head', ang: 0 }), false, 'no orders while choosing');
+  const [part] = g.choice, score = g.players[0].score;
+  S.choose(g, 0);
+  const p = g.players[0];
+  assert.deepEqual([g.region, p.score, p.lives, p.battery, p.state], [2, score, S.LIVES + 1, S.BATTERY, 'docked']);
+  assert.ok(p.parts.includes(part));
+  assert.deepEqual(g.rules, ['geysers']);
+});
+
+test('an order given in the last moment before moving on does not block the next region', () => {
+  const g = out();
+  Object.assign(g.players[0], { cooldown: 0.1 });
+  toChoice(g); g.players[0].cooldown = 0.1;
+  S.choose(g, 1);
+  assert.ok(S.send(g, 0, { type: 'head', ang: 0 }));
+  run(g, 0.5);
+  assert.equal(g.players[0].state, 'fly');
+});
+
+test('after all parts are fitted there is still a spare probe to take', () => {
+  const g = out();
+  g.players[0].parts = [...S.PARTS];
+  toChoice(g);
+  assert.deepEqual(g.choice, ['spare']);
+  S.choose(g, 0);
+  assert.equal(g.players[0].lives, S.LIVES + 2);
+});
+
+test('a geyser announces itself, then stops probes and orders, then rests', () => {
+  const g = out('solo', 400, 300);
+  g.geysers = [{ x: 500, y: 300, at: 0 }];
+  const at = (t) => { g.since = t; return S.geyserState(g, g.geysers[0]); };
+  assert.deepEqual([at(0), at(3.5), at(5), at(6.1)], [0, 1, 2, 0]);
+  g.since = 4.65;
+  const seen = run(g, 1.2);
+  assert.equal(seen.find((e) => e.type === 'crash')?.cause, 'geyser');
+});
+
+test('dust slows an order down by as much as the display says', () => {
+  const g = out('solo', 700, 300, 0);
+  g.players[0].hold = 9;
+  g.dust = [{ x: 400, y: 300, r: 90 }];
+  const said = S.link(g, g.players[0]).delay;
+  S.send(g, 0, { type: 'head', ang: 1 });
+  const got = run(g, 5, (s) => s.some((e) => e.type === 'obey')).find((e) => e.type === 'obey').delay;
+  assert.ok(said > (700 - g.players[0].dish.x) / S.SIGNAL_SPEED + 0.3);
+  assert.ok(Math.abs(said - got) < 0.05, `${said} v ${got}`);
+});
+
+test('an order home finds the antenna even when it has rolled on', () => {
+  const g = out('solo', 700, 300, 0);
+  g.rules = ['rover']; g.nextAct = 1e9;
+  S.send(g, 0, { type: 'goto', x: g.players[0].dish.x, y: g.players[0].dish.y });
+  const seen = run(g, 9, (s) => s.some((e) => e.type === 'landed'));
+  assert.ok(seen.some((e) => e.type === 'landed'));
+  assert.ok(Math.abs(g.players[0].dish.y - 300) > 40);
+});
+
+test('parts do what they say', () => {
+  const drill = out('solo', 570, 300, 1); drill.players[0].parts = ['drill']; drill.rocks = [rock(350, 300)];
+  drill.players[0].hold = 9; S.send(drill, 0, { type: 'head', ang: 0 });
+  assert.ok(run(drill, 1).some((e) => e.type === 'shatter')); assert.equal(drill.rocks.length, 0);
+
+  const bumper = out('solo', 570, 300); Object.assign(bumper.players[0], { parts: ['bumper'], bumper: true }); bumper.rocks = [rock(680, 300)];
+  const seen = run(bumper, 1.2);
+  assert.ok(seen.some((e) => e.type === 'bump') && !seen.some((e) => e.type === 'crash'));
+
+  const anchor = out('solo', 300, 300); Object.assign(anchor.players[0], { parts: ['anchor'] });
+  S.send(anchor, 0, { type: 'goto', x: 420, y: 300 }); run(anchor, 1.5);
+  assert.ok(Math.abs(anchor.players[0].x - 420) < 20, String(anchor.players[0].x));
+
+  const magnet = out('solo', 300, 300); Object.assign(magnet.players[0], { parts: ['magnet'] }); magnet.gems = [{ id: 5, x: 400, y: 350, slot: 1 }];
+  run(magnet, 1); assert.equal(magnet.players[0].cargo.length, 1);
+});
