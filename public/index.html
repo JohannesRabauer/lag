@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Lag</title>
+<meta name="description" content="Steer a distant probe by radio. Your orders fly there first.">
+<meta name="theme-color" content="#d99a2b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body data-mode="solo" data-screen="menu">
+<canvas id="field" tabindex="0" role="application" data-aria="field"></canvas>
+
+<div id="table" aria-hidden="false">
+  <header class="hud" id="hud0">
+    <div class="cell mark" aria-hidden="true"></div>
+    <div class="cell"><span class="k" data-t="score"></span><b class="v" data-v="score">0</b></div>
+    <div class="cell solo wide"><span class="k" data-t="battery"></span>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" data-aria="battery"><i></i></div></div>
+    <div class="cell solo"><span class="k" data-t="probes"></span><b class="v lives" data-v="lives"></b></div>
+    <div class="cell"><span class="k" data-t="cargo"></span><b class="v" data-v="cargo">0</b></div>
+    <div class="cell duel"><span class="k" data-t="time"></span><b class="v" data-v="time"></b></div>
+    <button class="icon" id="pause" data-aria="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  </header>
+  <div id="arena"></div>
+  <header class="hud duel" id="hud1">
+    <div class="cell mark" aria-hidden="true"></div>
+    <div class="cell"><span class="k" data-t="score"></span><b class="v" data-v="score">0</b></div>
+    <div class="cell"><span class="k" data-t="cargo"></span><b class="v" data-v="cargo">0</b></div>
+    <div class="cell"><span class="k" data-t="time"></span><b class="v" data-v="time"></b></div>
+  </header>
+</div>
+<p class="hint" id="hint0" hidden></p>
+<p class="hint" id="hint1" hidden></p>
+<div id="live" class="sr" aria-live="polite"></div>
+
+<main id="menu" class="sheet">
+  <h1 aria-label="Lag"><svg viewBox="0 0 330 124" aria-hidden="true">
+    <defs>
+      <path id="gl" d="M0 0h36v68h50v34H0z"/>
+      <path id="ga" fill-rule="evenodd" d="M132 0 184 102H80zM132 52 118 80h28z"/>
+      <path id="gg" fill-rule="evenodd" d="M240 0a51 51 0 1 0 51 58h-51v-22h16A24 24 0 1 1 240 27h42A51 51 0 0 0 240 0z"/>
+    </defs>
+    <g class="echo e3"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
+    <g class="echo e2"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
+    <g class="echo e1"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
+  </svg></h1>
+  <p class="tagline" data-t="tagline"></p>
+  <div class="buttons">
+    <button class="big" id="solo" data-t="solo"></button>
+    <button class="big second" id="duel" data-t="duel"></button>
+  </div>
+  <p class="small" id="controls"></p>
+  <p class="small strong" id="best"></p>
+  <div class="row settings"></div>
+</main>
+
+<section id="paused" class="sheet" role="dialog" aria-labelledby="pausedTitle" hidden>
+  <h2 id="pausedTitle" data-t="paused"></h2>
+  <div class="buttons">
+    <button class="big" id="resume" data-t="resume"></button>
+    <button class="big second" id="restart" data-t="restart"></button>
+    <button class="big second" id="toMenu" data-t="menu"></button>
+  </div>
+  <div class="row settings"></div>
+</section>
+
+<section id="result" class="sheet" role="dialog" aria-labelledby="resultTitle" hidden>
+  <h2 id="resultTitle"></h2>
+  <p class="why" id="why"></p>
+  <div id="figure"></div>
+  <dl id="stats"></dl>
+  <p class="small" id="top"></p>
+  <div class="buttons">
+    <button class="big" id="again" data-t="again"></button>
+    <button class="big second" id="copy" data-t="copy"></button>
+    <button class="big second" id="toMenu2" data-t="menu"></button>
+  </div>
+</section>
+</body>
+</html>
