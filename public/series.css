@@ -11,7 +11,7 @@
   --gs-p1: #c8324f;          /* player 1, always with the round mark */
   --gs-p2: #1f6f96;          /* player 2, always with the diamond mark */
   --gs-good: #2f7a4f;
-  --gs-display: Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Georgia, serif;
+  --gs-display: Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Cambria, Georgia, serif;
   --gs-text: "Gill Sans", "Gill Sans MT", "Gill Sans Nova", "Trebuchet MS", "Noto Sans", system-ui, sans-serif;
 }
 .gs, .gs button, .gs input { font-family: var(--gs-text); color: var(--gs-ink); }
@@ -60,6 +60,9 @@
 
 /* More games */
 .gs-dialog { position: fixed; inset: 0; z-index: 1000; display: grid; padding: 14px; background: #2b1b33b3; }
+/* The list scrolls, title and close button always stay visible */
+.gs-dialog > .gs-card { max-height: calc(100dvh - 28px); overflow: hidden; grid-template-rows: auto minmax(0, 1fr) auto; }
+.gs-dialog > .gs-card > .gs-games { overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
 .gs-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .gs a.gs-game { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; color: var(--gs-ink); text-decoration: none; border: 3px solid var(--gs-ink); border-radius: 12px; }
 .gs a.gs-game:hover { background: var(--gs-paper-2); }

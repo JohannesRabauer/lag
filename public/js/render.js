@@ -13,7 +13,7 @@ const LANDS = {
   caravan: ['#f8c27a', '#f3ab6e', '#ec9569', '#e18067', '#d17a5e'],
   wild: ['#d9c3cf', '#cbaebf', '#bd9ab0', '#ae88a1', '#a58099'],
 };
-const NUMBERS = 'Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Georgia, serif';
+const NUMBERS = 'Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Cambria,Georgia, serif';
 const WORDS = '"Gill Sans", "Gill Sans MT", "Gill Sans Nova", "Trebuchet MS", "Noto Sans", system-ui, sans-serif';
 
 export function createView(canvas) {
