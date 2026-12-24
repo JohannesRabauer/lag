@@ -10,9 +10,16 @@ Play: https://johannesrabauer.github.io/lag/ (German and English, phone and desk
 - Fly through the white discs and bring them back to your dish. Only what you bring home scores and charges the battery. Discs further out are worth more (10, 25, 60, 120), and each extra disc in one haul adds a 20 % bonus.
 - Rocks swallow orders and cast radio shadows. A probe in the shadow keeps doing the last thing it was told.
 - Fly over a hexagonal relay to switch it on for 22 seconds. Orders then go round rocks and leave the relay at double speed.
-- Rocks and the edge of the chart destroy the probe. You have three probes and one battery, which drains faster and faster.
+- Rocks and the edge of the chart destroy the probe. You have three probes and one battery, which drains faster and faster. High scores earn extra probes.
+- An order that arrives just in time to avoid a crash is a save and scores: the longer the delay, the more.
+- A lost probe leaves its cargo drifting for 22 seconds. The next one can fetch it.
+- Arrows at the edge show where rocks will come in.
 
-**Two players** share one device for 90 seconds. Each has a dish at one end, and a disc is worth more the further it is from your own dish. Fly through your rival's radio line and you steal the order: your probe obeys it, theirs never gets it, and you score 15 points.
+Every flight gets busier in the same order: a **comet** worth 200 to intercept, an **eavesdropper** that sits in your radio line and obeys any order that touches it (so send it into a rock), a **solar storm** that halves the speed of orders and doubles the discs, and a **rock shower**. After that they come mixed and faster.
+
+Goals teach these tricks one by one, three at a time. Reaching 3, 6 and 9 of them unlocks other probes: Echo sends every order twice, Express has faster orders but poorer discs, Hauler earns more from big hauls but turns sluggishly. **Today's flight** starts everyone under the same sky, always with the Classic probe.
+
+**Two players** share one device for 90 seconds. Each has a dish at one end, and a disc is worth more the further it is from your own dish. Fly through your rival's radio line and you steal the order: your probe obeys it, theirs never gets it, and you score 15 points. A crash costs all cargo but the best disc, and anyone may pick that up. Two comets cross the middle, and hauls count double in the last 20 seconds.
 
 ## Controls
 
@@ -38,6 +45,8 @@ npm run balance   # table of what bots of different skill achieve
 |---|---|
 | `public/` | The published game. `js/sim.js` holds the rules: no DOM, seeded, fixed 120 Hz step |
 | `public/js/strings.js` | All texts in both languages |
+| `public/js/goals.js` | Goals and unlocks |
+| `PLAYTEST.md` | What playing showed, and what changed because of it |
 | `tests/` | Tests, bots, balance table and the local server |
 
 A push to `main` runs the tests and then publishes `public/` to GitHub Pages.
@@ -50,9 +59,14 @@ Du steuerst eine ferne Sonde per Funk. Jeder Befehl muss erst hinfliegen, und je
 - Flieg durch die weißen Scheiben und bring sie zurück zu deiner Antenne. Nur was zu Hause ankommt, gibt Punkte und lädt den Akku. Weiter draußen gibt es mehr, und jede weitere Scheibe pro Flug bringt 20 % Bonus.
 - Brocken schlucken Befehle und werfen Funkschatten. Im Schatten macht die Sonde einfach weiter wie zuletzt befohlen.
 - Flieg über ein sechseckiges Relais, um es für 22 Sekunden einzuschalten. Befehle umgehen dann Brocken und sind schneller da.
-- Brocken und Kartenrand zerstören die Sonde. Du hast drei Sonden und einen Akku, der immer schneller leer wird.
+- Brocken und Kartenrand zerstören die Sonde. Du hast drei Sonden und einen Akku, der immer schneller leer wird. Viele Punkte bringen Extrasonden.
+- Kommt ein Befehl gerade noch rechtzeitig vor einem Unfall an, ist das eine Rettung und gibt Punkte.
+- Die Ladung einer verlorenen Sonde treibt 22 Sekunden weiter. Die nächste kann sie holen.
+- Pfeile am Rand zeigen, wo gleich Brocken hereinkommen.
 
-**Zu zweit** spielt ihr 90 Sekunden an einem Gerät. Kreuzt du die Funklinie der anderen Seite, klaust du den Befehl: Deine Sonde führt ihn aus, die andere bekommt ihn nie, und du kriegst 15 Punkte.
+Unterwegs kommen nacheinander ein **Komet**, ein **Lauscher**, der jeden Befehl befolgt, der ihn berührt (schick ihn in einen Brocken), ein **Sonnensturm** mit halb so schnellen Befehlen und doppelt so wertvollen Scheiben und ein **Brockenschauer**. Danach geht es gemischt und immer schneller weiter. Ziele zeigen dir die Tricks und schalten neue Sonden frei. Beim **Flug des Tages** starten alle unter demselben Himmel.
+
+**Zu zweit** spielt ihr 90 Sekunden an einem Gerät. Kreuzt du die Funklinie der anderen Seite, klaust du den Befehl: Deine Sonde führt ihn aus, die andere bekommt ihn nie, und du kriegst 15 Punkte. In den letzten 20 Sekunden zählen Ladungen doppelt.
 
 **Steuerung:** Tippen oder Klicken auf ein Ziel, Wischen in eine Richtung, Pfeiltasten oder W A S D. Zu zweit wischt jeder in der eigenen Hälfte, auf der Tastatur nimmt Spieler 1 W A S D und Spieler 2 die Pfeiltasten. P macht Pause, R startet neu, M schaltet den Ton um.
 

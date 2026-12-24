@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { GOALS } from '../public/js/goals.js';
+import { GEARS } from '../public/js/sim.js';
 import { STRINGS, pickLanguage, translate, number } from '../public/js/strings.js';
 
 const pub = new URL('../public/', import.meta.url);
@@ -24,8 +26,10 @@ test('German is informal and uses real umlauts', () => {
 test('every key the page asks for exists', () => {
   const html = read('index.html'), main = read('js/main.js');
   const keys = [...html.matchAll(/data-(?:t|aria)="(\w+)"/g), ...main.matchAll(/data-aria="(\w+)"/g),
-    ...main.matchAll(/\bt\('(\w+)'/g), ...main.matchAll(/teach\('(\w+)'/g)].map((m) => m[1]);
+    ...main.matchAll(/\bt\('(\w+)'[,)]/g), ...main.matchAll(/teach\('(\w+)'/g)].map((m) => m[1]);
   assert.ok(keys.length > 40);
+  for (const q of GOALS) keys.push('goal_' + q.id);
+  for (const k in GEARS) keys.push('gear_' + k, 'about_' + k);
   for (const k of keys) assert.ok(k in STRINGS.en, k);
 });
 

@@ -1,15 +1,18 @@
 // Draws the field like a mid-century poster: flat mustard sky, ink rocks, paper-white signals.
-import { W, H, ZONE, HOME_R, RELAY_LIFE, SIGNAL_SPEED, link, valueFor, dist, segDist, rng } from './sim.js';
+import { W, H, ZONE, HOME_R, RELAY_LIFE, WRECK_LIFE, WARN, link, valueFor, gemValue, haulValue, doomed, dist, segDist, rng } from './sim.js';
 
 export const INK = '#2a1733', PAPER = '#fff7e2', SIDES = ['#d13a1e', '#0b6a72'];
+const SPY = '#7b3f86';
 const BANDS = ['#f3cc62', '#efbc4a', '#eaa938', '#e4942c'];
 const FONT = '"Avenir Next", Futura, "Century Gothic", "Trebuchet MS", system-ui, sans-serif';
 
 export function createView(canvas) {
   const c = canvas.getContext('2d');
   const v = { c, s: 1, ox: 0, oy: 0, tall: false, w: 0, h: 0 };
-  let dpr = 1, fx = [], trails = [[], []], sendFlash = [9, 9], aim = [null, null], shake = 0, clock = 0;
+  let dpr = 1, fx = [], trails = [[], []], sendFlash = [9, 9], aim = [null, null], shake = 0, clock = 0, gust = 0;
   const shapes = new Map();
+  const specks = (() => { const q = rng(7); return Array.from({ length: 90 }, () => [q() * W, q() * H, 1.2 + q() * 2.2]); })();
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   v.layout = (box) => {
     dpr = Math.min(3, window.devicePixelRatio || 1);
@@ -27,7 +30,7 @@ export function createView(canvas) {
   v.reset = () => { fx = []; trails = [[], []]; sendFlash = [9, 9]; aim = [null, null]; shake = 0; };
 
   v.event = (e, g, text) => {
-    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = still.matches;
     if (e.type === 'sent') {
       sendFlash[e.player] = 0;
       const d = g.players[e.player].dish;
@@ -41,7 +44,16 @@ export function createView(canvas) {
       }
     };
     if (e.type === 'crash') { puff(26, INK, 130, 6); puff(12, SIDES[e.player], 90, 8); if (!calm) shake = 0.35; }
-    if (e.type === 'gem') { puff(7, PAPER, 90, 4); fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.9, text: '+' + e.value, player: e.player }); }
+    const say = (life, color) => fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life, text, big: true, player: e.player, color });
+    if (e.type === 'save') {
+      puff(14, PAPER, 150, 5); say(1.4, SIDES[e.player]);
+      fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.5, ring: 90, color: PAPER });
+      if (!calm) shake = 0.15;
+    }
+    if (e.type === 'spyDown') { fx = fx.filter((q) => !q.tap); puff(22, SPY, 140, 6); puff(10, PAPER, 100, 5); say(1.4, SIDES[0]); if (!calm) shake = 0.25; }
+    if (e.type === 'wreck') { puff(10, PAPER, 110, 5); say(1.2, SIDES[e.player]); }
+    if (e.type === 'tapped') { fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.45, ring: 40, color: SPY }); fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 1.1, text, player: 0, tap: true }); }
+    if (e.type === 'gem') { puff(e.comet ? 22 : 7, PAPER, e.comet ? 160 : 90, 4); fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.9, text: '+' + e.value, player: e.player }); }
     if (e.type === 'bank') { const d = g.players[e.player].dish; fx.push({ x: d.x + (e.player ? -70 : 70), y: d.y, vx: 0, vy: 0, t: 0, life: 1.3, text: '+' + e.value, big: true, player: e.player }); }
     if (e.type === 'swallowed' || e.type === 'stolen') {
       fx.push({ x: e.x, y: e.y, vx: 0, vy: 0, t: 0, life: 0.6, cross: true, color: SIDES[e.player] });
@@ -155,7 +167,13 @@ export function createView(canvas) {
   function gem(o, g) {
     const duel = g.players.length > 1;
     const r = Math.max(21, px(12)), value = valueFor(g.players[0], o);
-    const n = duel ? 6 : { 10: 4, 25: 6, 60: 8, 120: 12 }[value], deep = duel ? 5 : { 10: 4, 25: 5, 60: 7, 120: 10 }[value];
+    if (o.comet) {
+      const l = Math.hypot(o.vx, o.vy), ux = o.vx / l, uy = o.vy / l;
+      for (const [w, len, col] of [[r * 0.95, 150, INK], [r * 0.8, 140, SIDES[0]], [r * 0.42, 95, PAPER]]) {
+        c.beginPath(); c.moveTo(o.x - uy * w, o.y + ux * w); c.lineTo(o.x + uy * w, o.y - ux * w); c.lineTo(o.x - ux * len, o.y - uy * len); c.closePath(); c.fillStyle = col; c.fill();
+      }
+    }
+    const n = o.comet ? 14 : duel ? 6 : { 10: 4, 25: 6, 60: 8, 120: 12 }[value], deep = o.comet ? 6 : duel ? 5 : { 10: 4, 25: 5, 60: 7, 120: 10 }[value];
     c.beginPath();
     for (let i = 0; i < n * 2; i++) {
       const a = i / n * Math.PI + clock * 0.3, q = r + (i % 2 ? 0 : deep);
@@ -164,10 +182,61 @@ export function createView(canvas) {
     c.closePath(); c.lineJoin = 'round';
     c.fillStyle = PAPER; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
     const size = Math.max(17, px(11));
-    if (!duel) return label(String(value), o.x, o.y + (v.tall ? 0 : 1), size, INK);
+    if (!duel) return label(String(gemValue(g, g.players[0], o)), o.x, o.y + (v.tall ? 0 : 1), size, INK);
     // Each player reads the number facing their own dish.
-    label(String(value), o.x - (v.tall ? 11 : 0), o.y - (v.tall ? 0 : 9), size * 0.88, SIDES[0], {}, true);
-    label(String(valueFor(g.players[1], o)), o.x + (v.tall ? 11 : 0), o.y + (v.tall ? 0 : 10), size * 0.88, SIDES[1], { side: 1 }, true);
+    label(String(gemValue(g, g.players[0], o)), o.x - (v.tall ? 11 : 0), o.y - (v.tall ? 0 : 9), size * 0.88, SIDES[0], {}, true);
+    label(String(gemValue(g, g.players[1], o)), o.x + (v.tall ? 11 : 0), o.y + (v.tall ? 0 : 10), size * 0.88, SIDES[1], { side: 1 }, true);
+  }
+
+  // The cargo of a lost probe: a crate on a slowly emptying ring.
+  function wreck(o, g) {
+    const bob = still.matches ? 0 : Math.sin(clock * 3) * 0.12;
+    if (o.life < 5 && Math.floor(clock * 3) % 2 && !still.matches) c.globalAlpha = 0.5;
+    c.lineWidth = 5; c.strokeStyle = g.players.length > 1 ? INK : SIDES[0];
+    c.beginPath(); c.arc(o.x, o.y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * o.life / WRECK_LIFE); c.stroke();
+    c.save(); c.translate(o.x, o.y); c.rotate(bob + 0.1);
+    c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round';
+    c.beginPath(); c.rect(-23, -17, 46, 34); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(-23, -10); c.lineTo(-15, -17); c.moveTo(23, 10); c.lineTo(15, 17); c.stroke();
+    c.restore();
+    label(String(haulValue(o.cargo, g.players[0].gear.haul)), o.x, o.y + 1, Math.max(17, px(11)), INK);
+    c.globalAlpha = 1;
+  }
+
+  function spy(o) {
+    c.save(); c.translate(o.x, o.y);
+    if (v.tall) c.rotate(Math.PI / 2);
+    c.lineWidth = 4; c.strokeStyle = INK; c.lineCap = 'round';
+    for (const q of [-1, 1]) {
+      c.beginPath(); c.moveTo(q * 9, -12); c.lineTo(q * 17, -27); c.stroke();
+      c.beginPath(); c.arc(q * 17, -28, 5, 0, 7); c.fillStyle = o.busy > 0 ? SIDES[0] : PAPER; c.fill(); c.stroke();
+    }
+    disc(0, 0, 18, SPY, INK, 4);
+    disc(0, 0, 10, PAPER, null);
+    c.restore();
+    disc(o.x + Math.cos(o.ang) * 4, o.y + Math.sin(o.ang) * 4, 5, INK, null);
+    if (o.busy > 0) arrow(o.x + Math.cos(o.ang) * 34, o.y + Math.sin(o.ang) * 34, o.ang, 11, SIDES[0]);
+  }
+
+  // A wedge at the rim shows where a rock is about to come in, and how soon.
+  function warning(o) {
+    const k = 1 - o.wait / WARN, a = Math.atan2(o.vy, o.vx), size = (15 + o.r * 0.35) * (0.7 + 0.4 * k);
+    const pop = still.matches ? 0 : Math.max(0, Math.sin(clock * (6 + k * 8))) * 5;
+    c.save(); c.translate(o.gate.x + Math.cos(a) * (14 + pop), o.gate.y + Math.sin(a) * (14 + pop)); c.rotate(a);
+    c.beginPath(); c.moveTo(size, 0); c.lineTo(-size * 0.7, -size); c.lineTo(-size * 0.3, 0); c.lineTo(-size * 0.7, size); c.closePath();
+    c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = PAPER; c.stroke(); c.fillStyle = INK; c.fill();
+    c.restore();
+  }
+
+  function storm() {
+    if (gust <= 0.01) return;
+    c.globalAlpha = 0.35 * gust; c.strokeStyle = PAPER; c.lineWidth = 5; c.lineCap = 'round';
+    const run = still.matches ? 0 : clock * 260;
+    for (let i = 0; i < 26; i++) {
+      const y = (i * 137.5) % H, l = 60 + (i * 53) % 90, x = W + 100 - ((run * (0.7 + (i % 4) * 0.15) + i * 211) % (W + 260));
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y + (i % 2 ? 9 : -9), x + l, y); c.stroke();
+    }
+    c.globalAlpha = 1;
   }
 
   function relay(o) {
@@ -190,7 +259,7 @@ export function createView(canvas) {
       if (q) disc(q.x, q.y, 7 + Math.min(5, val / 25), PAPER, INK, 2.5);
     });
     c.save(); c.translate(p.x, p.y); c.rotate(p.ang);
-    const k = Math.max(1, px(0.72)); c.scale(k, k);
+    const k = Math.max(1, px(0.72)), [kx, ky] = { hauler: [1.1, 1.45], express: [1.2, 0.85] }[g.gear] ?? [1, 1]; c.scale(k * kx, k * ky);
     c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = INK;
     if (p.state === 'fly') { c.beginPath(); c.moveTo(-12, -5); c.lineTo(-22 - Math.sin(clock * 30) * 4, 0); c.lineTo(-12, 5); c.closePath(); c.fillStyle = PAPER; c.fill(); c.stroke(); }
     c.beginPath(); c.moveTo(-4, 0); c.lineTo(-15, -14); c.lineTo(-15, 14); c.closePath(); c.fillStyle = INK; c.fill(); c.stroke();
@@ -200,6 +269,12 @@ export function createView(canvas) {
     if (p.id) { c.lineWidth = 4; c.strokeStyle = PAPER; c.beginPath(); c.moveTo(1, -6); c.lineTo(1, 6); c.stroke(); } else disc(3, 0, 3.6, PAPER, null);
     c.restore();
     if (p.state !== 'fly') return;
+    // About to hit something: will the order still make it?
+    if (doomed(g, p, 1.1)) {
+      const beat = still.matches ? 0 : (Math.sin(clock * 16) + 1) * 3;
+      for (const [w, col] of [[9, PAPER], [5, SIDES[p.id]]]) { c.lineWidth = w; c.strokeStyle = col; c.setLineDash([14, 9]); c.beginPath(); c.arc(p.x, p.y, Math.max(32, px(20)) + beat, 0, 7); c.stroke(); }
+      c.setLineDash([]);
+    }
     const size = Math.max(19, px(13)), off = Math.max(36, px(23));
     let lx = p.x, ly = p.y;
     if (v.tall) ly += (p.y > H - 90 ? -1 : 1) * (off + size * 0.6); else ly += (p.y > H - 70 ? -1 : 1) * off;
@@ -226,6 +301,16 @@ export function createView(canvas) {
       c.setLineDash([10, 14]); c.lineWidth = 2; c.strokeStyle = 'rgba(42,23,51,.35)';
       c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W / 2, H); c.stroke(); c.setLineDash([]);
     }
+    gust += (((g.storm > 0) ? 1 : 0) - gust) * Math.min(1, dt * 4);
+    if (gust > 0.01) { c.globalAlpha = gust * 0.3; c.fillStyle = SIDES[0]; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+    c.fillStyle = 'rgba(42,23,51,.16)';
+    for (const [x, y, q] of specks) { c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); }
+    storm();
+    if (g.coming?.type === 'comet') {
+      const { from, to } = g.coming;
+      c.setLineDash([4, 18]); c.lineDashOffset = still.matches ? 0 : -clock * 60; c.lineCap = 'round'; c.lineWidth = 6; c.strokeStyle = PAPER;
+      c.beginPath(); c.moveTo(from.x, from.y); c.lineTo(to.x, to.y); c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+    }
     for (const p of g.players) for (const r of g.rocks) shadow(p.dish, r, duel ? 'rgba(70,20,40,.10)' : 'rgba(70,20,40,.20)');
     if (!duel) {
       const d = g.players[0].dish, size = Math.max(17, px(11));
@@ -239,6 +324,7 @@ export function createView(canvas) {
     }
     for (const o of g.relays) relay(o);
     for (const o of g.gems) gem(o, g);
+    for (const o of g.wrecks) wreck(o, g);
     for (const r of g.rocks) {
       const s = rockShape(r), a = r.rot;
       c.beginPath();
@@ -246,6 +332,8 @@ export function createView(canvas) {
       c.closePath(); c.fillStyle = INK; c.fill(); c.lineJoin = 'round'; c.lineWidth = 2; c.strokeStyle = INK; c.stroke();
       for (const [hx, hy, hr] of s.holes) disc(r.x + (hx * Math.cos(a) - hy * Math.sin(a)) * r.r, r.y + (hx * Math.sin(a) + hy * Math.cos(a)) * r.r, hr * r.r, '#5b3a63', null);
     }
+    for (const o of g.rocks) if (o.wait > 0 && o.gate) warning(o);
+    for (const o of g.spies) spy(o);
     // Where tapped orders point to: only the spot, never the path.
     for (const q of g.pulses) {
       if (q.cmd.type !== 'goto') continue;
@@ -260,7 +348,7 @@ export function createView(canvas) {
       sendFlash[p.id] += dt;
     }
     for (const q of g.pulses) {
-      const p = g.players[q.owner], r = Math.max(13, px(9));
+      const p = g.players[q.owner], r = Math.max(13, px(9)) * (q.echo ? 0.75 : 1);
       disc(q.x, q.y, r, PAPER, INK, 3);
       arrow(q.x, q.y, q.cmd.type === 'head' ? q.cmd.ang : Math.atan2(q.cmd.y - p.y, q.cmd.x - p.x), r * 0.72, SIDES[q.owner]);
     }
@@ -272,8 +360,10 @@ export function createView(canvas) {
       c.globalAlpha = Math.min(1, 2 * (1 - k));
       if (f.text) {
         const size = f.big ? Math.max(40, px(26)) : Math.max(22, px(15)), up = 24 + k * 34, side = duel && f.player ? -1 : 1;
-        const m = 70;
-        label(f.text, Math.max(m, Math.min(W - m, f.x + (v.tall ? up * side : 0))), Math.max(m, Math.min(H - m, f.y - (v.tall ? 0 : up))), size, f.big ? SIDES[f.player] : INK, { side: f.player, halo: PAPER }, duel);
+        // Keep the whole word on the field; it runs along x lying down, along y standing up.
+        c.font = `700 ${size}px ${FONT}`;
+        const half = c.measureText(f.text).width / 2 + 24, m = v.tall ? 70 : half, my = v.tall ? half : 70;
+        label(f.text, Math.max(m, Math.min(W - m, f.x + (v.tall ? up * side : 0))), Math.max(my, Math.min(H - my, f.y - (v.tall ? 0 : up))), size, f.color ?? (f.big ? SIDES[f.player] : INK), { side: f.player, halo: PAPER }, duel);
       } else if (f.cross) cross(f.x, f.y, 12 + k * 8, f.color);
       else if (f.ring) { c.lineWidth = 5; c.strokeStyle = f.color; c.beginPath(); c.arc(f.x, f.y, 10 + f.ring * k, 0, 7); c.stroke(); }
       else disc(f.x, f.y, f.size * (1 - k * 0.6), f.color, null);
@@ -287,4 +377,4 @@ export function createView(canvas) {
   };
   return v;
 }
-export const directDelay = (p) => dist(p, p.dish) / SIGNAL_SPEED;
+

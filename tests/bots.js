@@ -1,11 +1,13 @@
 // Bots of different skill. They only use what a player can see.
-import { createGame, step, send, link, dist, wrap, steer, probeSpeed, batteryDrain, valueFor, rng, haulValue, STEP, W, H, EDGE, HOME_R, SIGNAL_SPEED, RELAY_BOOST } from '../public/js/sim.js';
+import { createGame, step, send, link, dist, wrap, steer, probeSpeed, batteryDrain, valueFor, gemValue, eta, segDist, rng, haulValue, STEP, W, H, EDGE, HOME_R, DUEL_TIME } from '../public/js/sim.js';
 
 export const SKILLS = {
   // knowsLag: aims from where the probe will be. margin: how far it stays off rocks and edges.
   beginner: { every: 0.75, noise: 0.22, knowsLag: 0, look: 1.0, margin: 6, haul: 2, maxZone: 2, skip: 0.25 },
   casual: { every: 0.45, noise: 0.12, knowsLag: 0.6, look: 1.5, margin: 12, haul: 3, maxZone: 2, skip: 0.1 },
   expert: { every: 0.2, noise: 0.02, knowsLag: 1, look: 2.2, margin: 9, haul: 4, maxZone: 3, skip: 0, plans: true },
+  // Like an expert, but also reads the radio shadows before flying anywhere.
+  ace: { every: 0.15, noise: 0, knowsLag: 1, look: 2.8, margin: 14, haul: 5, maxZone: 3, skip: 0, plans: true, shadows: true },
   // Dull: never leaves the first ring, banks every single sample.
   hugger: { every: 0.2, noise: 0.02, knowsLag: 1, look: 2.2, margin: 9, haul: 1, maxZone: 0, skip: 0, plans: true },
 };
@@ -40,7 +42,7 @@ function foresee(g, p, orders, target, v, s, home, end) {
     if (goal) want = Math.atan2(goal.y - y, goal.x - x);
     if (want !== null) {
       const d = wrap(want - a);
-      if (Math.abs(d) < 8 * dt) { a = want; want = goal = null; } else a += Math.sign(d) * 8 * dt;
+      if (Math.abs(d) < p.gear.turn * dt) { a = want; want = goal = null; } else a += Math.sign(d) * p.gear.turn * dt;
     }
     x += Math.cos(a) * v * dt; y += Math.sin(a) * v * dt;
     const m = s.margin;
@@ -53,7 +55,7 @@ function foresee(g, p, orders, target, v, s, home, end) {
       break;
     }
     for (const gem of g.gems) {
-      if (!taken.has(gem) && Math.hypot(gem.x - x, gem.y - y) < 24) { taken.add(gem); gain += (gem === target ? 150 : 8) * (1 - t * 0.1); }
+      if (!taken.has(gem) && Math.hypot(gem.x + (gem.vx || 0) * t - x, gem.y + (gem.vy || 0) * t - y) < 24) { taken.add(gem); gain += (gem === target ? 150 : 8) * (1 - t * 0.1); }
     }
     if (home && !banked && Math.hypot(p.dish.x - x, p.dish.y - y) < HOME_R - 8) { banked = true; gain += 300 * (1 - t * 0.1); }
     if (target) near = Math.min(near, Math.hypot(target.x - x, target.y - y) + t * 25);
@@ -79,9 +81,8 @@ export function makeBot(name, seed, control = 'goto', i = 0) {
     if (p.state === 'fly' && s.knowsLag) {
       let left = l.delay * s.knowsLag, last = 0;
       for (const q of mine) {
-        const eta = Math.max(0, (dist({ x: q.ox, y: q.oy }, q.via || p) - q.r) / (SIGNAL_SPEED * (q.fast ? 2 : 1)));
-        const d = Math.max(0, Math.min(left, eta - last));
-        x += Math.cos(a) * v * d; y += Math.sin(a) * v * d; left -= d; last = eta;
+        const due = eta(g, q), d = Math.max(0, Math.min(left, due - last));
+        x += Math.cos(a) * v * d; y += Math.sin(a) * v * d; left -= d; last = due;
         a = q.aim ?? a;
       }
       x += Math.cos(a) * v * left; y += Math.sin(a) * v * left;
@@ -91,17 +92,37 @@ export function makeBot(name, seed, control = 'goto', i = 0) {
     const drain = batteryDrain(g);
     const mustBank = g.mode === 'solo'
       ? p.cargo.length && p.battery / drain < homeTime * 1.35 + 4
-      : p.cargo.length && 90 - g.t < homeTime * 1.3 + 2;
+      : p.cargo.length && DUEL_TIME - g.t < homeTime * 1.3 + 2;
+    // An eavesdropper in the line: send it into the nearest rock instead of cursing it.
+    const spy = g.spies.find((q) => q.busy <= 0 && segDist(q, p.dish, p) < 20);
+    if (spy && s.plans && p.state === 'fly' && !mine.length) {
+      const rock = g.rocks.filter((r) => r.entered).sort((a, b) => dist(a, spy) - dist(b, spy))[0];
+      const at = rock ?? { x: spy.x, y: -40 };
+      send(g, i, { type: 'goto', x: at.x + (at.vx || 0) * 1.5, y: at.y + (at.vy || 0) * 1.5 });
+      return;
+    }
     let target = null, best = -1;
     const goHome = mustBank || p.cargo.length >= s.haul;
     const errand = s.plans && g.gems.find((o) => o.id === chosen);
     if (goHome) target = p.dish;
     else if (errand && !g.rocks.some((r) => dist(r, errand) < r.r + 30)) target = errand;
     else {
-      for (const gem of g.gems) {
-        const val = valueFor(p, gem);
-        const zone = [10, 25, 60, 120].indexOf(val);
-        if (zone > s.maxZone) continue;
+      const wrecks = g.wrecks.map((w) => ({ ...w, value: haulValue(w.cargo) }));
+      for (const seen of [...g.gems, ...wrecks]) {
+        let gem = seen;
+        if (gem.comet) {
+          if (s.maxZone < 2) continue;
+          const t = Math.hypot(gem.x - x, gem.y - y) / v;     // roughly where it will be by then
+          gem = { ...gem, x: gem.x + gem.vx * t, y: gem.y + gem.vy * t };
+          if (gem.y < 40 || gem.y > H - 40) continue;
+        } else if (!gem.cargo && [10, 25, 60, 120].indexOf(valueFor(p, gem)) > s.maxZone) continue;
+        // Shadows are plain to see: do not fly where no order will get through on arrival.
+        if (s.shadows) {
+          const t = Math.hypot(gem.x - x, gem.y - y) / v;
+          const dark = [0, 0.8, 1.6].some((k) => g.rocks.some((r) => segDist({ x: r.x + r.vx * (t + k - l.delay), y: r.y + r.vy * (t + k - l.delay) }, p.dish, gem) < r.r + 6));
+          if (dark) continue;
+        }
+        const val = gem.value ?? gemValue(g, p, gem);
         const d = Math.hypot(gem.x - x, gem.y - y) + 40;
         const score = val / d * (g.rocks.some((r) => dist(r, gem) < r.r + 40) ? 0.2 : 1);
         const sticky = gem.id === chosen ? score * 1.6 : score;   // do not dither between two samples
@@ -114,9 +135,7 @@ export function makeBot(name, seed, control = 'goto', i = 0) {
     if (s.plans) {
       let last = 0;
       const orders = mine.map((q) => {
-        const rest = (q.via ? dist(q.via, p) / (SIGNAL_SPEED * RELAY_BOOST) : 0)
-          + (dist({ x: q.ox, y: q.oy }, q.via || p) - q.r) / (SIGNAL_SPEED * (q.fast ? RELAY_BOOST : 1));
-        last = Math.max(last, rest);
+        last = Math.max(last, eta(g, q));
         return { at: last, cmd: q.cmd };
       });
       const home = target === p.dish;
@@ -171,12 +190,13 @@ export function makeBot(name, seed, control = 'goto', i = 0) {
   };
 }
 
-export function play({ mode = 'solo', seed = 1, bots = ['casual'], control = 'goto', limit = 600 }) {
-  const g = createGame({ mode, seed });
+export function play({ mode = 'solo', seed = 1, bots = ['casual'], control = 'goto', limit = 600, gear = 'classic' }) {
+  const g = createGame({ mode, seed, gear });
   const list = bots.map((b, i) => makeBot(b, seed, control, i));
   for (let n = 0; n < limit / STEP && !g.over; n++) {
     if (n % 6 === 0) for (const b of list) b(g);
     step(g);
+    for (const e of g.events) g.seen = { ...g.seen, [e.type]: (g.seen?.[e.type] || 0) + 1 };
     g.events.length = 0;
   }
   return g;

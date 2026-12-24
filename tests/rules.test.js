@@ -170,3 +170,127 @@ test('rough directions snap to a disc or home nearby, and only then', () => {
   g.players[0].cargo = [25];
   assert.equal(S.steer(g, 0, Math.PI).type, 'goto');
 });
+
+test('an order that arrives just before a rock counts as a save, once per rock', () => {
+  const g = out('solo', 620, 300, 0);
+  g.nextAct = 1e9;
+  g.rocks = [rock(870, 300, 30)];
+  S.send(g, 0, { type: 'head', ang: Math.PI / 2 });              // about a second on its way
+  const seen = run(g, 2.2);
+  const save = seen.find((e) => e.type === 'save');
+  assert.ok(save && save.value >= 30, JSON.stringify(save));
+  assert.equal(g.players[0].stats.saves, 1);
+  assert.equal(g.players[0].score, save.value);
+  const calm = out('solo', 400, 300, 0);
+  calm.nextAct = 1e9;
+  S.send(calm, 0, { type: 'head', ang: Math.PI / 2 });
+  assert.ok(!run(calm, 1.5).some((e) => e.type === 'save'), 'no reward without danger');
+});
+
+test('lost cargo drifts on and the next probe can fetch it', () => {
+  const g = out('solo', 700, 300, 0);
+  g.nextAct = 1e9;
+  g.players[0].cargo = [60, 25]; g.rocks = [rock(730, 300)];
+  const crash = run(g, 1).find((e) => e.type === 'crash');
+  assert.equal(crash.value, S.haulValue([60, 25]));
+  assert.equal(g.wrecks.length, 1);
+  g.rocks = [];
+  run(g, 1);
+  Object.assign(g.players[0], { state: 'fly', x: g.wrecks[0].x - 60, y: g.wrecks[0].y, ang: 0 });
+  assert.ok(run(g, 1).some((e) => e.type === 'wreck'));
+  assert.deepEqual(g.players[0].cargo, [60, 25]);
+});
+
+test('a crash in a duel costs all but the best disc', () => {
+  const g = out('duel', 500, 300, 0);
+  g.players[0].cargo = [60, 120, 25]; g.rocks = [rock(530, 300)];
+  run(g, 0.2);
+  assert.deepEqual(g.wrecks[0].cargo, [120]);
+});
+
+test('a crash says how late the order was', () => {
+  const g = out('solo', 600, 300, 0);
+  g.rocks = [rock(660, 300)];
+  S.send(g, 0, { type: 'head', ang: 2 });
+  const crash = run(g, 2).find((e) => e.type === 'crash');
+  assert.ok(crash.eta > 0.3 && crash.eta < 0.95, String(crash.eta));
+});
+
+test('an eavesdropper obeys the order it takes, and can be sent into a rock', () => {
+  const g = out('solo', 700, 300, 0);
+  g.nextAct = 1e9;
+  g.rocks = [rock(400, 480)];
+  g.spies = [{ id: 7, x: 400, y: 300, ang: 0, life: 20, order: null, busy: 0 }];
+  S.send(g, 0, { type: 'goto', x: 400, y: 480 });
+  const seen = run(g, 2.2);
+  assert.ok(seen.some((e) => e.type === 'tapped') && !seen.some((e) => e.type === 'obey'));
+  assert.ok(seen.some((e) => e.type === 'spyDown'));
+  assert.equal(g.spies.length, 0);
+  assert.equal(g.players[0].score, S.SPY_POINTS);
+});
+
+test('a solar storm halves the signal and doubles the discs', () => {
+  const g = out('solo', 630, 300, 0), p = g.players[0];
+  const before = S.link(g, p).delay, value = S.gemValue(g, p, p);
+  g.storm = 5;
+  assert.equal(S.link(g, p).delay, before * 2);
+  assert.equal(S.gemValue(g, p, p), value * 2);
+});
+
+test('nothing comes in unannounced: every rock shows itself for three seconds first', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = S.createGame({ mode: seed % 3 ? 'solo' : 'duel', seed });
+    const since = new Map();
+    g.started = true;
+    for (let n = 0; n < 85 / S.STEP && !g.over; n++) {
+      g.players.forEach((p) => { p.battery = 40; });
+      S.step(g);
+      for (const r of g.rocks) {
+        if (!since.has(r.id)) since.set(r.id, r.entered ? -9 : g.t);
+        if (r.entered && since.get(r.id) > 0) { assert.ok(g.t - since.get(r.id) >= 2, `seed ${seed}: ${g.t - since.get(r.id)}`); since.set(r.id, -9); }
+      }
+    }
+  }
+});
+
+test('echo repeats a lost order, but never overrules a newer one', () => {
+  const g = S.createGame({ seed: 1, gear: 'echo' });
+  g.rocks = [rock(300, 300)]; g.gems = []; g.relays = []; g.rockTimer = 1e9; g.nextAct = 1e9; g.started = true;
+  Object.assign(g.players[0], { state: 'fly', x: 500, y: 300, ang: 0 });
+  S.send(g, 0, { type: 'head', ang: Math.PI / 2 });
+  run(g, 0.42);
+  assert.equal(g.players[0].stats.lost, 1);
+  g.rocks = [];
+  assert.equal(run(g, 1.5).filter((e) => e.type === 'obey').length, 1);
+  assert.ok(Math.abs(g.players[0].ang - Math.PI / 2) < 1e-9);
+});
+
+test('a high score earns an extra probe', () => {
+  const g = out('solo', 160, 300, Math.PI);
+  g.players[0].cargo = [1100];
+  run(g, 1);
+  assert.equal(g.players[0].lives, S.LIVES + 1);
+});
+
+test('turning back at the rim counts as a save too, but not over and over', () => {
+  const g = out('solo', 860, 300, 0);
+  g.nextAct = 1e9;
+  S.send(g, 0, { type: 'head', ang: Math.PI });
+  Object.assign(g.players[0], { x: 760 });
+  const seen = run(g, 3);
+  assert.equal(seen.filter((e) => e.type === 'save').length, 1);
+  assert.ok(g.players[0].rim.next > g.t);
+});
+
+test('coming home lands the probe, unless the next order is already under way', () => {
+  const g = out('solo', 200, 300, Math.PI), p = g.players[0];
+  g.nextAct = 1e9;
+  p.cargo = [60];
+  assert.ok(run(g, 2).some((e) => e.type === 'landed'));
+  assert.equal(p.state, 'docked');
+  assert.ok(S.dist(p, p.dish) < 5 && p.score === 60 && p.lives === S.LIVES);
+  S.send(g, 0, { type: 'head', ang: 0 });
+  assert.equal(p.state, 'fly');
+  run(g, 1);
+  assert.equal(p.state, 'fly', 'launching does not land it again');
+});

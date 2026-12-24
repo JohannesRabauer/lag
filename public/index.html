@@ -34,25 +34,30 @@
 </div>
 <p class="hint" id="hint0" hidden></p>
 <p class="hint" id="hint1" hidden></p>
+<p class="toast" id="toast" hidden></p>
 <div id="live" class="sr" aria-live="polite"></div>
 
 <main id="menu" class="sheet">
-  <h1 aria-label="Lag"><svg viewBox="0 0 330 124" aria-hidden="true">
+  <h1 aria-label="Lag"><svg viewBox="-22 0 313 124" aria-hidden="true">
     <defs>
       <path id="gl" d="M0 0h36v68h50v34H0z"/>
       <path id="ga" fill-rule="evenodd" d="M132 0 184 102H80zM132 52 118 80h28z"/>
-      <path id="gg" fill-rule="evenodd" d="M240 0a51 51 0 1 0 51 58h-51v-22h16A24 24 0 1 1 240 27h42A51 51 0 0 0 240 0z"/>
+      <path id="gg" d="M274.1 13.1A51 51 0 1 0 291 51V42H243V62H263.6A26 26 0 1 1 257.4 31.7z"/>
     </defs>
     <g class="echo e3"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
     <g class="echo e2"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
-    <g class="echo e1"><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
+    <g class="echo e1"><path class="paper" d="M132 40 165 95H99zM240 10 285 20 284 51 240 90a40 40 0 0 1 0-80z"/><use href="#gl"/><use href="#ga"/><use href="#gg"/></g>
   </svg></h1>
   <p class="tagline" data-t="tagline"></p>
   <div class="buttons">
     <button class="big" id="solo" data-t="solo"></button>
-    <button class="big second" id="duel" data-t="duel"></button>
+    <button class="big second half" id="daily" data-t="daily"></button>
+    <button class="big second half" id="duel" data-t="duel"></button>
   </div>
   <p class="small" id="controls"></p>
+  <div id="gears" class="gears" role="group" data-aria="probe"></div>
+  <p class="small tight" id="about" aria-live="polite"></p>
+  <div class="goals" id="goals"></div>
   <p class="small strong" id="best"></p>
   <div class="row settings"></div>
 </main>
@@ -71,6 +76,8 @@
   <h2 id="resultTitle"></h2>
   <p class="why" id="why"></p>
   <div id="figure"></div>
+  <p class="near" id="near"></p>
+  <div class="goals" id="goals2"></div>
   <dl id="stats"></dl>
   <p class="small" id="top"></p>
   <div class="buttons">

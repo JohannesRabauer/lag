@@ -20,3 +20,13 @@ export function addScore(score) {
   save('top', [...before, score].sort((a, b) => b - a).slice(0, 5));
   return { list: topScores(), best: score > (before[0] ?? 0) };
 }
+// The best flight of one day. Yesterday's simply makes room; nothing is lost by staying away.
+export function dailyBest(day) {
+  const d = load('daily', null);
+  return d && d.day === day && Number.isFinite(d.score) ? d.score : 0;
+}
+export function addDaily(day, score) {
+  const before = dailyBest(day);
+  if (score > before) save('daily', { day, score });
+  return { best: score > before, score: Math.max(before, score) };
+}
