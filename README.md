@@ -1,0 +1,59 @@
+# Lag
+
+Steer a distant probe by radio. Every order is a real thing that has to fly there first, so the further out you go, the later your probe obeys.
+
+Play: https://johannesrabauer.github.io/lag/ (German and English, phone and desktop, one or two players)
+
+## How to play
+
+- Give an order and watch it fly along the radio line. It counts when it reaches the probe. The number next to the probe is the current delay.
+- Fly through the white discs and bring them back to your dish. Only what you bring home scores and charges the battery. Discs further out are worth more (10, 25, 60, 120), and each extra disc in one haul adds a 20 % bonus.
+- Rocks swallow orders and cast radio shadows. A probe in the shadow keeps doing the last thing it was told.
+- Fly over a hexagonal relay to switch it on for 22 seconds. Orders then go round rocks and leave the relay at double speed.
+- Rocks and the edge of the chart destroy the probe. You have three probes and one battery, which drains faster and faster.
+
+**Two players** share one device for 90 seconds. Each has a dish at one end, and a disc is worth more the further it is from your own dish. Fly through your rival's radio line and you steal the order: your probe obeys it, theirs never gets it, and you score 15 points.
+
+## Controls
+
+| | One player | Two players |
+|---|---|---|
+| Touch | Tap a spot, or swipe a direction | Each in their own half |
+| Mouse | Click a spot | |
+| Keyboard | Arrow keys or W A S D | Player 1: W A S D, player 2: arrow keys |
+
+P or Esc pauses, R starts over, M turns sound on or off. A rough direction from a key or a swipe snaps to a disc or your dish if one lies close to it.
+
+## Run and test
+
+No build step and no dependencies. Node 22 or newer is only needed for the local server and the tests.
+
+```
+npm start         # http://localhost:4173/lag/
+npm test          # rules, translations, balance
+npm run balance   # table of what bots of different skill achieve
+```
+
+| Path | What |
+|---|---|
+| `public/` | The published game. `js/sim.js` holds the rules: no DOM, seeded, fixed 120 Hz step |
+| `public/js/strings.js` | All texts in both languages |
+| `tests/` | Tests, bots, balance table and the local server |
+
+A push to `main` runs the tests and then publishes `public/` to GitHub Pages.
+
+## Deutsch
+
+Du steuerst eine ferne Sonde per Funk. Jeder Befehl muss erst hinfliegen, und je weiter draußen du bist, desto später gehorcht die Sonde.
+
+- Gib einen Befehl und sieh ihm auf der Funklinie zu. Er zählt, wenn er ankommt. Die Zahl neben der Sonde ist die aktuelle Verzögerung.
+- Flieg durch die weißen Scheiben und bring sie zurück zu deiner Antenne. Nur was zu Hause ankommt, gibt Punkte und lädt den Akku. Weiter draußen gibt es mehr, und jede weitere Scheibe pro Flug bringt 20 % Bonus.
+- Brocken schlucken Befehle und werfen Funkschatten. Im Schatten macht die Sonde einfach weiter wie zuletzt befohlen.
+- Flieg über ein sechseckiges Relais, um es für 22 Sekunden einzuschalten. Befehle umgehen dann Brocken und sind schneller da.
+- Brocken und Kartenrand zerstören die Sonde. Du hast drei Sonden und einen Akku, der immer schneller leer wird.
+
+**Zu zweit** spielt ihr 90 Sekunden an einem Gerät. Kreuzt du die Funklinie der anderen Seite, klaust du den Befehl: Deine Sonde führt ihn aus, die andere bekommt ihn nie, und du kriegst 15 Punkte.
+
+**Steuerung:** Tippen oder Klicken auf ein Ziel, Wischen in eine Richtung, Pfeiltasten oder W A S D. Zu zweit wischt jeder in der eigenen Hälfte, auf der Tastatur nimmt Spieler 1 W A S D und Spieler 2 die Pfeiltasten. P macht Pause, R startet neu, M schaltet den Ton um.
+
+**Starten und testen:** `npm start` öffnet den lokalen Server auf http://localhost:4173/lag/, `npm test` prüft Regeln, Texte und Balance.
