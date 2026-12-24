@@ -1,0 +1,13 @@
+{
+  "name": "lag",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Steer a probe by radio. Every command has to fly there first.",
+  "scripts": {
+    "test": "node --test",
+    "start": "node tests/serve.js",
+    "balance": "node tests/balance.js"
+  },
+  "engines": { "node": ">=22" }
+}
