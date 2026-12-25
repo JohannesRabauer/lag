@@ -4,6 +4,14 @@ Steer a distant probe by radio. Every order is a real thing that has to fly ther
 
 Play: https://johannesrabauer.github.io/lag/ (German and English, phone and desktop, one or two players)
 
+![Lag: a probe on its radio line in the geyser field, between grumpy rocks and crystals](docs/screenshots/play.webp)
+
+<p align="center">
+  <img src="docs/screenshots/menu.webp" height="200" alt="Start screen">
+  <img src="docs/screenshots/two-players.webp" height="200" alt="Two players on one device">
+  <img src="docs/screenshots/phone.webp" height="200" alt="On a phone, in German">
+</p>
+
 ## How to play
 
 - Give an order and watch it fly along the radio line. It counts when it reaches the probe. The number next to the probe is the current delay.
