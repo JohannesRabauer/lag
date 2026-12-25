@@ -1,6 +1,7 @@
 {
   "name": "lag",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Steer a probe by radio. Every command has to fly there first.",

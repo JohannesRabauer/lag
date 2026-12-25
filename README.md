@@ -95,3 +95,7 @@ Ziele zeigen dir die Tricks und schalten neue Sonden frei. Bei der **Tagesrunde*
 **Steuerung:** Tippen oder Klicken auf ein Ziel, Wischen in eine Richtung, Pfeiltasten oder W A S D. Zu zweit wischt jeder in der eigenen Hälfte, auf der Tastatur nimmt Spieler 1 W A S D und Spieler 2 die Pfeiltasten. P macht Pause, R startet neu, M schaltet den Ton um.
 
 **Starten und testen:** `npm start` öffnet den lokalen Server auf http://localhost:4173/lag/, `npm test` prüft Regeln, Texte und Balance.
+
+## Licence / Lizenz
+
+[MIT](LICENSE) © 2026 Johannes Rabauer
