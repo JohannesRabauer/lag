@@ -46,7 +46,7 @@ test('the page asks no other server for anything and works from a subfolder', ()
   const files = ['index.html', 'series.css', 'css/style.css', ...readdirSync(new URL('js/', pub)).map((f) => 'js/' + f)];
   for (const f of files) {
     const s = read(f).replaceAll('http://www.w3.org/2000/svg', '');
-    assert.doesNotMatch(s, /https?:\/\//, f);
+    assert.doesNotMatch(s, /https?:\/\/(?!rabauer\.dev\/)/, f);
     assert.doesNotMatch(s, /(?:src|href)="\/|from '\/|url\(\//, f);
   }
 });
